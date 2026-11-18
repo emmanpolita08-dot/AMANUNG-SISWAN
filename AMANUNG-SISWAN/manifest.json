@@ -1,0 +1,17 @@
+{
+  "name": "Amanung Siswan - Kapampangan Learning System",
+  "short_name": "AmanungSiswan",
+  "description": "Desktop and mobile app for Kapampangan vocabulary, pronunciation, practice, and community feedback.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050b14",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "./assets/image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
