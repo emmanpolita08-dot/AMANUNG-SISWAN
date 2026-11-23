@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="80" y1="160" x2="230" y2="315" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1689c2"/>
+      <stop offset="1" stop-color="#075078"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="210" y1="185" x2="390" y2="335" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffc21a"/>
+      <stop offset=".5" stop-color="#f35a16"/>
+      <stop offset="1" stop-color="#c91922"/>
+    </linearGradient>
+    <linearGradient id="green" x1="95" y1="290" x2="200" y2="342" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a9df28"/>
+      <stop offset="1" stop-color="#008c53"/>
+    </linearGradient>
+    <path id="brand-arc" d="M70 115Q240 20 410 115"/>
+  </defs>
+  <text font-family="Trebuchet MS, sans-serif" font-size="34" font-weight="700" letter-spacing="1">
+    <textPath href="#brand-arc" startOffset="50%" text-anchor="middle">
+      <tspan fill="#1597d0">Amanung </tspan><tspan fill="#f04b12">Siswan</tspan>
+    </textPath>
+  </text>
+  <path d="M92 174c18-20 40-27 66-27h57v154c-17 28-46 42-80 39-39-4-69-37-69-79 0-34 10-64 26-87Z" fill="url(#sky)"/>
+  <path d="M120 215l7-18 8 18m13-30 2-21 9 20m13 1 7-19 6 21m18 5 12-16 3 24" stroke="#ffc21a" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="157" cy="221" r="27" fill="#ffb91b"/>
+  <path d="M104 234c15-18 34-9 38 1 12-15 30-9 32 4 13-4 24 4 24 15h-96c-7-6-5-15 2-20Z" fill="#f4f5f2"/>
+  <path d="m96 290 49-52 20 21 28-44 38 76-15 25H111l-15-26Z" fill="#202a38"/>
+  <path d="m146 238 19 21 28-44 20 39-20-9-15 18-14-7-23 17-20-4 25-31Z" fill="#344656"/>
+  <path d="M82 286c31 28 83 36 139 12-14 38-53 61-94 53-26-5-43-27-45-65Z" fill="url(#green)"/>
+  <path d="M211 224c43-27 91-54 143-70-27 43-63 80-105 110 49-13 94-38 131-74-19 54-64 99-120 121 39 0 78-10 113-30-37 51-94 78-156 67-28-5-47-26-56-51l50-73Z" fill="url(#leaf)"/>
+  <path d="M208 284c45-22 78-49 115-87-20 37-51 72-91 99 40-12 77-33 111-61-26 39-61 67-104 84-15 6-31 5-44-2l13-33Z" fill="#e62f19"/>
+  <path d="M218 312c21-4 46-17 66-35-11 27-31 46-57 53l-9-18Z" fill="#ffb513"/>
+  <path d="M219 300c-15-24-23-48-24-75m4 59-18-8m22-4 17-15m-21 3-17-17m20-1 14-16" stroke="#ffd21b" stroke-width="4" stroke-linecap="round"/>
+  <text x="240" y="390" text-anchor="middle" fill="#fff" font-family="Georgia, serif" font-size="43" font-weight="700">Kapampangan</text>
+  <path d="M88 420h47m210 0h47" stroke="#86c925" stroke-width="2"/>
+  <text x="240" y="427" text-anchor="middle" fill="#86c925" font-family="Trebuchet MS, sans-serif" font-size="17" font-weight="700" letter-spacing="1">LEARN THE LANGUAGE</text>
+</svg>
