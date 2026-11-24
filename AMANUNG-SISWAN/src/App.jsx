@@ -1,14 +1,35 @@
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { auth, db, firebaseConfigured, functions } from './firebase';
+import { auth, db, firebaseConfigured } from './firebase';
 import { 
   BookOpen, Mic, Trophy, Users, ShieldAlert, Award, Heart, Flame, 
   MapPin, Calendar, Mail, Lock, User, Eye, EyeOff, ArrowRight, 
   ArrowLeft, CheckCircle, Sparkles, LogOut, Smartphone, Globe, RefreshCw,
   ChevronDown, Moon, Sun, Search
 } from 'lucide-react';
+
+const registrationOtpApiUrl = (import.meta.env.VITE_OTP_API_URL || '').replace(/\/+$/, '');
+
+async function callRegistrationOtpApi(endpoint, payload) {
+  if (!registrationOtpApiUrl) {
+    throw new Error('The OTP Worker URL is missing. Set VITE_OTP_API_URL in .env.local and restart the app.');
+  }
+
+  const response = await fetch(`${registrationOtpApiUrl}/${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('The OTP service returned an invalid response.');
+  }
+  if (!response.ok) throw new Error(result.error || 'The OTP service could not complete the request.');
+  return result;
+}
 
 function SearchableLocationSelect({ id, label, value, options, placeholder, loading, disabled, required = false, onSelect }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -104,7 +125,13 @@ function getFirebaseErrorMessage(error) {
   if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(error?.code)) {
     return 'The email or password is incorrect.';
   }
+  if (error?.code === 'auth/invalid-email') return 'Enter a valid email address.';
+  if (error?.code === 'auth/user-disabled') return 'This account has been disabled. Contact support for help.';
   if (error?.code === 'auth/too-many-requests') return 'Too many attempts. Please wait and try again.';
+  if (error?.code === 'auth/network-request-failed') return 'Unable to reach the sign-in service. Check your connection and try again.';
+  if (typeof error?.code === 'string' && error.code.startsWith('auth/')) {
+    return 'Unable to sign in. Check your details and try again.';
+  }
   return error?.message || 'Something went wrong. Please try again.';
 }
 
@@ -239,6 +266,9 @@ export default function App() {
   // Validation & Feedback
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const hasOtpForCurrentEmail = Boolean(
+    regEmail.trim() && otpSentTo === regEmail.trim().toLowerCase()
+  );
 
   // Keep date bounds in local calendar time and clamp leap-day birthdays.
   const formatDateInput = (date) => [
@@ -486,13 +516,26 @@ export default function App() {
       setErrorMsg('Firebase is not configured. Add the project values to .env.local first.');
       return;
     }
-    if (!loginEmail || !loginPassword) {
-      setErrorMsg('Please fill in all login fields.');
+    const email = loginEmail.trim();
+    if (!email && !loginPassword) {
+      setErrorMsg('Enter your email address and password to sign in.');
+      return;
+    }
+    if (!email) {
+      setErrorMsg('Enter your email address to sign in.');
+      return;
+    }
+    if (!loginPassword) {
+      setErrorMsg('Enter your password to sign in.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setErrorMsg('Enter a valid email address.');
       return;
     }
     setAuthLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, loginEmail.trim(), loginPassword);
+      await signInWithEmailAndPassword(auth, email, loginPassword);
       setSuccessMsg('Successfully logged in. Welcome back.');
       setCurrentView('dashboard');
     } catch (error) {
@@ -506,8 +549,24 @@ export default function App() {
   const handleNextRegisterStep = (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!firstName || !lastName || !birthdate || !municipality || !barangay) {
-      setErrorMsg('Please fill in all required personal details, including your barangay.');
+    if (!firstName.trim()) {
+      setErrorMsg('Enter your first name to continue.');
+      return;
+    }
+    if (!lastName.trim()) {
+      setErrorMsg('Enter your last name to continue.');
+      return;
+    }
+    if (!birthdate) {
+      setErrorMsg('Enter your date of birth to continue.');
+      return;
+    }
+    if (!municipality) {
+      setErrorMsg('Select your city or municipality to continue.');
+      return;
+    }
+    if (!barangay) {
+      setErrorMsg('Select your barangay to continue.');
       return;
     }
 
@@ -531,7 +590,7 @@ export default function App() {
     setErrorMsg('');
     setSuccessMsg('');
     if (!firebaseConfigured) {
-      setErrorMsg('Email verification is not configured yet. Add Firebase values to .env.local and deploy the OTP functions.');
+      setErrorMsg('Email verification is not configured yet. Add the Firebase values to .env.local.');
       return;
     }
     const email = regEmail.trim().toLowerCase();
@@ -539,10 +598,14 @@ export default function App() {
       setErrorMsg('Enter your email address before requesting a verification code.');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setErrorMsg('Enter a valid email address before requesting a verification code.');
+      return;
+    }
 
     setOtpSending(true);
     try {
-      await httpsCallable(functions, 'sendRegistrationOtp')({ email });
+      await callRegistrationOtpApi('send-otp', { email });
       setOtpSentTo(email);
       setRegistrationOtp('');
       setSuccessMsg(`A six-digit verification code was sent to ${email}.`);
@@ -562,8 +625,21 @@ export default function App() {
       setErrorMsg('Firebase is not configured. Add the project values to .env.local first.');
       return;
     }
-    if (!regEmail || !regPassword || !confirmPassword) {
-      setErrorMsg('Please fill in all credential fields.');
+    const email = regEmail.trim().toLowerCase();
+    if (!email) {
+      setErrorMsg('Enter your email address to create an account.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setErrorMsg('Enter a valid email address.');
+      return;
+    }
+    if (!regPassword) {
+      setErrorMsg('Create a password to continue.');
+      return;
+    }
+    if (!confirmPassword) {
+      setErrorMsg('Confirm your password to continue.');
       return;
     }
     if (regPassword !== confirmPassword) {
@@ -574,7 +650,6 @@ export default function App() {
       setErrorMsg('Password must be at least 6 characters.');
       return;
     }
-    const email = regEmail.trim().toLowerCase();
     if (otpSentTo !== email) {
       setErrorMsg('Send a verification code to this email address before registering.');
       return;
@@ -586,8 +661,7 @@ export default function App() {
 
     setAuthLoading(true);
     try {
-      const registerWithOtp = httpsCallable(functions, 'registerWithEmailOtp');
-      const result = await registerWithOtp({
+      const result = await callRegistrationOtpApi('register', {
         email,
         code: registrationOtp,
         password: regPassword,
@@ -599,7 +673,7 @@ export default function App() {
         municipality,
         barangay,
       });
-      await signInWithCustomToken(auth, result.data.customToken);
+      await signInWithCustomToken(auth, result.customToken);
       setOtpSentTo('');
       setRegistrationOtp('');
       setSuccessMsg('Your email is verified and your account is ready. Welcome to Amanung Siswan.');
@@ -691,14 +765,14 @@ export default function App() {
 
         {/* Global Feedback Banner */}
         {errorMsg && (
-          <div className="bg-rose-600 text-white text-sm px-6 py-3 flex items-center justify-between animate-shake">
-            <span className="flex items-center gap-1 font-medium"><ShieldAlert size={14} /> {errorMsg}</span>
-            <button onClick={() => setErrorMsg('')} className="font-bold px-1 hover:text-slate-200">×</button>
+          <div className="feedback-banner feedback-banner-error px-6 py-3 flex items-center justify-between text-sm animate-shake" role="alert" aria-live="assertive">
+            <span className="flex items-center gap-2 font-medium"><ShieldAlert size={16} aria-hidden="true" /> {errorMsg}</span>
+            <button onClick={() => setErrorMsg('')} className="feedback-banner-dismiss px-1 font-bold" aria-label="Dismiss error message">×</button>
           </div>
         )}
         {successMsg && (
-          <div className="bg-emerald-700 text-white text-sm px-6 py-3 flex items-center justify-between animate-fade-in">
-            <span className="flex items-center gap-1 font-medium"><CheckCircle size={14} /> {successMsg}</span>
+          <div className="feedback-banner feedback-banner-success px-6 py-3 flex items-center justify-between text-sm animate-fade-in" role="status" aria-live="polite">
+            <span className="flex items-center gap-2 font-medium"><CheckCircle size={16} aria-hidden="true" /> {successMsg}</span>
           </div>
         )}
 
@@ -774,20 +848,20 @@ export default function App() {
               <section className="auth-form-panel flex items-center justify-center bg-white px-6 py-10 sm:px-10 lg:px-14">
                 <div className="w-full max-w-xl">
                   <div className="mb-8">
-                    <p className="text-sm font-bold uppercase tracking-[0.16em] text-[#0b1f32]">Welcome to Amanung Siswan</p>
+                    <p className="auth-panel-eyebrow text-sm font-bold uppercase tracking-[0.16em]">Welcome to Amanung Siswan</p>
                     <h2 className="mt-2 text-3xl font-extrabold text-[#0b1f32]">{authTab === 'login' ? 'Sign in to continue' : 'Create your account'}</h2>
                     <p className="mt-2 text-sm text-slate-600">{authTab === 'login' ? 'Pick up where your learning left off.' : 'Join speakers preserving Kapampangan.'}</p>
                   </div>
 
                   <div className="mb-7 flex max-w-sm rounded-md bg-slate-100 p-1">
                   <button 
-                    onClick={() => { setAuthTab('login'); setRegisterStep(1); }}
+                    onClick={() => { setAuthTab('login'); setRegisterStep(1); setErrorMsg(''); setSuccessMsg(''); }}
                     className={`flex-1 rounded py-3 text-sm font-bold transition ${authTab === 'login' ? 'bg-[#0b1f32] text-white shadow-sm' : 'text-[#0b1f32] hover:bg-white'}`}
                   >
                     LOGIN
                   </button>
                   <button 
-                    onClick={() => { setAuthTab('register'); setRegisterStep(1); }}
+                    onClick={() => { setAuthTab('register'); setRegisterStep(1); setErrorMsg(''); setSuccessMsg(''); }}
                     className={`flex-1 rounded py-3 text-sm font-bold transition ${authTab === 'register' ? 'bg-[#0b1f32] text-white shadow-sm' : 'text-[#0b1f32] hover:bg-white'}`}
                   >
                     REGISTER
@@ -799,7 +873,7 @@ export default function App() {
                 
                 {/* LOGIN FORM */}
                 {authTab === 'login' && (
-                  <form onSubmit={handleLogin} className="max-w-lg space-y-5">
+                  <form onSubmit={handleLogin} noValidate className="max-w-lg space-y-5">
                     <div className="space-y-1">
                           <label htmlFor={loginEmailId} className="mb-2 block text-sm font-bold text-slate-700">Email Address</label>
                       <div className="relative">
@@ -965,12 +1039,13 @@ export default function App() {
                     )}
 
                     {registerStep === 1 && !scannedIDReview && (
-                      <form onSubmit={handleNextRegisterStep} className="space-y-3">
+                      <form onSubmit={handleNextRegisterStep} noValidate className="space-y-3">
                         <div className="space-y-1">
                           <label htmlFor={regFirstNameId} className="text-xs font-bold text-slate-700 block">First Name *</label>
                           <input 
                             id={regFirstNameId}
                             type="text" 
+                            required
                             placeholder="e.g. Juan"
                             value={firstName}
                             onChange={(e) => setFirstName(e.target.value)}
@@ -995,6 +1070,7 @@ export default function App() {
                             <input 
                               id={regLastNameId}
                               type="text" 
+                              required
                               placeholder="e.g. Dizon"
                               value={lastName}
                               onChange={(e) => setLastName(e.target.value)}
@@ -1032,6 +1108,7 @@ export default function App() {
                               placeholder="Select city or municipality"
                               loading={!municipalityOptions.length}
                               disabled={!municipalityOptions.length}
+                              required
                               onSelect={(location) => {
                                 setSelectedCityCode(location.code);
                                 setMunicipality(location.name);
@@ -1087,7 +1164,7 @@ export default function App() {
                     )}
 
                     {registerStep === 2 && (
-                      <form onSubmit={handleRegisterSubmit} className="space-y-4">
+                      <form onSubmit={handleRegisterSubmit} noValidate className="space-y-4">
                         <div className="space-y-1">
                           <label htmlFor={regEmailId} className="text-xs font-bold text-slate-700 block">Email Address *</label>
                           <div className="relative">
@@ -1106,16 +1183,16 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handleSendRegistrationOtp}
-                            disabled={!firebaseConfigured || otpSending || authLoading}
-                            className="mt-2 inline-flex items-center gap-2 rounded-md border border-[#0b1f32]/20 px-3 py-2 text-xs font-bold text-[#0b1f32] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                            disabled={otpSending || authLoading}
+                            className="otp-send-button mt-2 inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {otpSending && <RefreshCw size={13} className="animate-spin" />}
-                            {otpSending ? 'Sending code...' : otpSentTo === regEmail.trim().toLowerCase() ? 'Resend verification code' : 'Send verification code'}
+                            {otpSending ? 'Sending code...' : hasOtpForCurrentEmail ? 'Resend Verification Code' : 'Send Verification Code'}
                           </button>
-                          {!firebaseConfigured && <p className="mt-1 text-[11px] text-rose-700">Connect Firebase and deploy the OTP email function to enable verification.</p>}
+                          {(!firebaseConfigured || !registrationOtpApiUrl) && <p className="mt-1 text-[11px] text-rose-700">Configure Firebase and the registration Worker to enable email verification.</p>}
                         </div>
 
-                        {otpSentTo === regEmail.trim().toLowerCase() && (
+                        {hasOtpForCurrentEmail && (
                           <div className="space-y-1">
                             <label htmlFor="registration-otp" className="text-xs font-bold text-slate-700 block">Email verification code *</label>
                             <input

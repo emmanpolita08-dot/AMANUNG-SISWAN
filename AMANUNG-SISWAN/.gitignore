@@ -7,5 +7,7 @@ dist/
 functions/.env.*
 !functions/.env.example
 functions/node_modules/
+worker/.dev.vars*
+worker/.wrangler/
 firebase-debug.log
 firebase-debug.*.log

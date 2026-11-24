@@ -7,7 +7,7 @@ const { HttpsError, onCall } = require('firebase-functions/v2/https');
 
 initializeApp();
 
-const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
+const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
 const OTP_HASH_SECRET = defineSecret('OTP_HASH_SECRET');
 const OTP_FROM_EMAIL = defineString('OTP_FROM_EMAIL');
 const db = getFirestore();
@@ -44,30 +44,30 @@ function requiredText(value, field, maxLength = 100) {
 }
 
 async function sendEmail(email, code) {
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${RESEND_API_KEY.value()}`,
+      'api-key': BREVO_API_KEY.value(),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: OTP_FROM_EMAIL.value(),
-      to: [email],
+      sender: { name: 'Amanung Siswan', email: OTP_FROM_EMAIL.value() },
+      to: [{ email }],
       subject: 'Your Amanung Siswan verification code',
-      text: `Your verification code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
-      html: `<p>Your Amanung Siswan verification code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>This code expires in 10 minutes.</p><p>If you did not request this code, you can ignore this email.</p>`,
+      textContent: `Your verification code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
+      htmlContent: `<p>Your Amanung Siswan verification code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>This code expires in 10 minutes.</p><p>If you did not request this code, you can ignore this email.</p>`,
     }),
   });
 
   if (!response.ok) {
-    console.error('Resend rejected OTP email:', response.status, await response.text());
+    console.error('Brevo rejected OTP email:', response.status, await response.text());
     throw new HttpsError('internal', 'We could not send the verification email. Please try again shortly.');
   }
 }
 
 exports.sendRegistrationOtp = onCall({
   region: 'us-central1',
-  secrets: [RESEND_API_KEY, OTP_HASH_SECRET],
+  secrets: [BREVO_API_KEY, OTP_HASH_SECRET],
 }, async (request) => {
   const email = normalizeEmail(request.data?.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

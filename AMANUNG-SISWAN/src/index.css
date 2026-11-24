@@ -16,6 +16,12 @@ body {
   --border-color: #dfe6ec;
   --field-bg: #f2f4f7;
   --field-text: #111827;
+  --feedback-error-bg: #fff1f2;
+  --feedback-error-text: #881337;
+  --feedback-error-border: #fda4af;
+  --feedback-success-bg: #ecfdf5;
+  --feedback-success-text: #065f46;
+  --feedback-success-border: #6ee7b7;
   background-color: var(--page-bg);
   color: var(--text-primary);
   transition: background-color 160ms ease, color 160ms ease;
@@ -29,6 +35,36 @@ body {
   --border-color: #2d425a;
   --field-bg: #1d3045;
   --field-text: #f4f7fb;
+  --feedback-error-bg: #4c1d2b;
+  --feedback-error-text: #ffe4e6;
+  --feedback-error-border: #9f1239;
+  --feedback-success-bg: #123b2b;
+  --feedback-success-text: #d1fae5;
+  --feedback-success-border: #047857;
+}
+
+.feedback-banner {
+  border-bottom: 1px solid;
+}
+
+.feedback-banner-error {
+  background-color: var(--feedback-error-bg);
+  border-color: var(--feedback-error-border);
+  color: var(--feedback-error-text);
+}
+
+.feedback-banner-success {
+  background-color: var(--feedback-success-bg);
+  border-color: var(--feedback-success-border);
+  color: var(--feedback-success-text);
+}
+
+.feedback-banner-dismiss {
+  color: inherit;
+}
+
+.feedback-banner-dismiss:hover {
+  opacity: 0.75;
 }
 
 .app-shell > header,
@@ -37,8 +73,22 @@ body {
   border-color: var(--border-color);
 }
 
+.otp-send-button {
+  background-color: var(--panel-bg);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.otp-send-button:hover:not(:disabled) {
+  background-color: var(--field-bg);
+}
+
 .app-shell main {
   background-color: var(--page-bg);
+}
+
+.auth-panel-eyebrow {
+  color: var(--text-primary);
 }
 
 .app-shell[data-theme='dark'] .brand-name,
