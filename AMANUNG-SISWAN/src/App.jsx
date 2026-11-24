@@ -744,7 +744,7 @@ export default function App() {
               <span className="sm:hidden">Features</span><span className="hidden sm:inline">Explore features</span>
             </button>
             <button onClick={() => { setCurrentView('auth'); setAuthTab('login'); }} className="rounded-md px-2 py-2 text-xs font-semibold text-slate-700 hover:text-[#0b1f32] sm:px-3 sm:text-sm">
-              Sign in
+              Log in
             </button>
             <button onClick={() => { setCurrentView('auth'); setAuthTab('register'); setRegisterStep(1); }} className="create-account rounded-md bg-[#0b1f32] px-2.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#12273d] sm:px-4 sm:text-sm">
               <span className="sm:hidden">Join</span><span className="hidden sm:inline">Create account</span>
@@ -849,7 +849,7 @@ export default function App() {
                 <div className="w-full max-w-xl">
                   <div className="mb-8">
                     <p className="auth-panel-eyebrow text-sm font-bold uppercase tracking-[0.16em]">Welcome to Amanung Siswan</p>
-                    <h2 className="mt-2 text-3xl font-extrabold text-[#0b1f32]">{authTab === 'login' ? 'Sign in to continue' : 'Create your account'}</h2>
+                    <h2 className="mt-2 text-3xl font-extrabold text-[#0b1f32]">{authTab === 'login' ? 'Log in to continue' : 'Create your account'}</h2>
                     <p className="mt-2 text-sm text-slate-600">{authTab === 'login' ? 'Pick up where your learning left off.' : 'Join speakers preserving Kapampangan.'}</p>
                   </div>
 
