@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050b14">
+  <title>Amanung Siswan - Voice Rooms</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/voice-room.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <script src="js/theme.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { bg: '#050b14', dark: '#0d172a', card: '#1e293b', accent: '#f59e0b', accentHover: '#d97706' }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-brand-bg text-slate-100 min-h-screen p-4 md:p-6">
+  <header class="bg-brand-dark border border-slate-800 rounded-2xl p-4 max-w-6xl mx-auto flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <a href="./index.html" aria-label="Back to dashboard" class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center justify-center">
+        <i class="fa-solid fa-arrow-left"></i>
+      </a>
+      <div>
+        <h1 class="text-lg font-black text-white">Voice Rooms</h1>
+        <p class="text-xs text-slate-400">Each user has one room.</p>
+      </div>
+    </div>
+    <span class="text-[10px] text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-full px-3 py-1 font-bold">LOCAL DEMO</span>
+  </header>
+
+  <main class="max-w-6xl mx-auto w-full my-6">
+    <section id="roomsListView">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+        <div>
+          <h2 class="text-xl font-black text-white">User Rooms</h2>
+          <p class="text-xs text-slate-400 mt-1">Choose a room to join and comment. Each room is linked to a unique user ID.</p>
+        </div>
+        <p class="text-[11px] text-slate-500">Demo rooms are stored only in this browser.</p>
+      </div>
+      <div id="roomsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-live="polite"></div>
+      <p id="roomsError" class="hidden mt-4 text-sm text-red-400" role="alert"></p>
+    </section>
+
+    <section id="roomView" class="hidden">
+      <header class="bg-brand-dark border border-slate-800 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4 max-w-6xl mx-auto w-full shadow-lg mb-6">
+        <div class="flex items-center gap-3">
+          <button id="backToRoomsBtn" aria-label="Back to room list" class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <div>
+            <div id="roomTitleDisplay" class="flex items-center gap-2">
+              <h1 class="text-base md:text-lg font-black text-white" id="roomTitle">Voice Room</h1>
+              <button id="editRoomTitleBtn" type="button" onclick="startRoomTitleEdit()" class="hidden text-slate-400 hover:text-amber-400 p-1" aria-label="Edit room title" title="Edit room title">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <span class="bg-amber-500/10 text-amber-300 border border-amber-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full">LOCAL DEMO</span>
+              <span id="roomRoleBadge" class="bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full">VIEWER</span>
+            </div>
+            <form id="roomTitleEditForm" onsubmit="saveRoomTitle(event)" class="hidden flex flex-wrap items-center gap-2 mb-1">
+              <label class="sr-only" for="roomNameInput">Room name</label>
+              <input id="roomNameInput" type="text" maxlength="60" required class="w-56 max-w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-amber-500">
+              <button type="submit" class="text-emerald-400 hover:text-emerald-300 p-1" aria-label="Save room title" title="Save">
+                <i class="fa-solid fa-check"></i>
+              </button>
+              <button type="button" onclick="cancelRoomTitleEdit()" class="text-slate-400 hover:text-white p-1" aria-label="Cancel editing room title" title="Cancel">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+              <span id="roomTitleMessage" class="text-xs text-red-400" role="status"></span>
+            </form>
+            <p class="text-xs text-slate-400" id="roomHostInfo"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-users text-amber-500"></i>
+            <span>Active Users:</span>
+            <span class="text-amber-500 font-black" id="userCountText">0 / 30</span>
+          </div>
+          <button id="leaveRoomBtn" onclick="leaveRoom()" class="hidden bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-3 py-1.5 rounded-xl text-xs font-bold transition">
+            <i class="fa-solid fa-door-open mr-1"></i> Leave Room
+          </button>
+        </div>
+      </header>
+
+      <section id="joinPrompt" class="bg-brand-dark border border-slate-800 rounded-2xl p-8 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-2xl mb-4">
+          <i class="fa-solid fa-microphone-lines"></i>
+        </div>
+        <h2 class="text-lg font-black text-white">Join the room to participate</h2>
+        <p id="roomJoinDescription" class="text-sm text-slate-400 mt-2">Room chat is available after you join. Your chat will be cleared when you leave.</p>
+        <button id="joinRoomBtn" onclick="joinRoom()" class="mt-5 bg-amber-500 hover:bg-amber-600 text-slate-950 px-5 py-2.5 rounded-xl text-sm font-black transition">
+          <i class="fa-solid fa-right-to-bracket mr-2"></i> Join Room
+        </button>
+        <p id="roomError" class="text-sm text-red-400 mt-4" role="status"></p>
+      </section>
+
+      <section id="roomContent" class="hidden">
+        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 gap-3">
+          <div>
+            <h2 id="slotHeading" class="text-sm font-bold text-slate-300 uppercase tracking-wider">Voice Slots (Max 30)</h2>
+            <p class="text-xs text-slate-400 mt-1">Click an empty slot to take a seat or switch slots.</p>
+          </div>
+          <form id="slotLimitForm" onsubmit="saveSlotLimit(event)" class="hidden flex flex-wrap items-center gap-2">
+            <label class="sr-only" for="slotLimitSelect">Number of voice slots</label>
+            <select id="slotLimitSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+              <option value="10">10 slots</option>
+              <option value="20">20 slots</option>
+              <option value="30">30 slots</option>
+            </select>
+            <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-2 rounded-lg text-xs font-bold">Update Slots</button>
+          </form>
+        </div>
+        <p id="slotLimitMessage" class="hidden text-xs text-slate-400 mb-3" role="status"></p>
+        <p id="roomRoleNote" class="text-xs text-slate-400 mb-3"></p>
+        <div id="slotsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3"></div>
+
+        <div class="bg-brand-dark border border-slate-800 rounded-2xl p-4 mt-6 flex flex-col sm:flex-row justify-between items-center gap-3">
+          <div class="flex items-center gap-2">
+            <button id="btnToggleMic" onclick="toggleMyMic()" disabled class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
+              <i class="fa-solid fa-microphone text-slate-500" id="myMicIcon"></i>
+              <span id="myMicText">Mic off</span>
+            </button>
+            <button id="btnJoinSlot" onclick="requestOrLeaveSlot()" disabled class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+              <i class="fa-solid fa-hand"></i>
+              <span id="btnJoinSlotText">Join a Slot</span>
+            </button>
+          </div>
+          <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info text-amber-500"></i>
+            <span>This is a local demo; live audio and cross-device functionality are not connected yet.</span>
+          </div>
+        </div>
+
+        <section class="bg-brand-dark border border-slate-800 rounded-2xl p-4 md:p-5 mt-6">
+          <div class="flex items-start justify-between gap-4 mb-4">
+            <div>
+              <h2 class="text-base font-black text-white">Room Comments</h2>
+              <p class="text-xs text-slate-400 mt-1">Only current room members can comment. You can comment while your mic is muted.</p>
+            </div>
+            <span id="commentCount" class="text-xs text-slate-500">0 comments</span>
+          </div>
+          <div id="commentsList" class="comments-list space-y-3" aria-live="polite"></div>
+          <form id="commentForm" onsubmit="postComment(event)" class="mt-4 flex flex-col sm:flex-row gap-2">
+            <label class="sr-only" for="commentInput">Write a comment</label>
+            <textarea id="commentInput" rows="2" maxlength="500" required placeholder="Write your comment..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+            <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 rounded-xl text-sm font-bold">Send</button>
+          </form>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <div id="hostControlModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-brand-card border border-slate-700 w-full max-w-xs rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="w-12 h-12 bg-slate-900 border border-slate-700 text-amber-500 font-black text-base rounded-full flex items-center justify-center mx-auto mb-2" id="modalTargetInitials">--</div>
+        <h3 class="text-sm font-bold text-white" id="modalTargetName">User Controls</h3>
+        <p class="text-[11px] text-slate-400" id="modalTargetSlot">Slot #--</p>
+      </div>
+      <div class="space-y-2 pt-2">
+        <button onclick="hostMuteTargetUser()" class="w-full bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-400/20 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-microphone-slash"></i> Mute User
+        </button>
+        <button onclick="hostKickTargetUser()" class="w-full bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-user-minus"></i> Remove from Slot
+        </button>
+      </div>
+      <button onclick="closeModal()" class="w-full bg-slate-900 text-slate-400 py-2 rounded-xl text-xs font-bold hover:text-white">Cancel</button>
+    </div>
+  </div>
+
+  <script>
+    const MAX_ROOM_MEMBERS = 30;
+    const ROOMS_STORAGE_KEY = 'amanung_siswan_rooms_v1';
+    const APP_STATE_KEY = 'amanung_siswan_db_web';
+    const JOIN_TOKEN_PREFIX = 'amanung_room_join_';
+    const MAX_SLOTS = 30;
+
+    let currentUser = null;
+    let activeRoom = null;
+    let joined = false;
+    let joinToken = null;
+    let selectedTargetSlot = null;
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[character]);
+    }
+
+    function readAppState() {
+      const saved = localStorage.getItem(APP_STATE_KEY);
+      if (!saved) return null;
+      try {
+        return JSON.parse(saved);
+      } catch (error) {
+        console.error('Could not read the saved Amanung Siswan profile.', error);
+        throw new Error('Could not read the saved profile. Please fix your browser data before opening rooms.');
+      }
+    }
+
+    function toRoomUser(user) {
+      if (!user || !user.user_id) return null;
+      const name = user.full_name || user.user_name || user.name;
+      if (!name) return null;
+      const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+      return {
+        id: String(user.user_id),
+        name,
+        initials: initials || 'U',
+        municipality: user.municipality || user.user_location || 'Pampanga'
+      };
+    }
+
+    function getRoomOwners(appState) {
+      const owners = new Map();
+      const addUser = user => {
+        const roomUser = toRoomUser(user);
+        if (roomUser && !owners.has(roomUser.id)) owners.set(roomUser.id, roomUser);
+      };
+
+      addUser(appState && appState.users);
+      (appState && Array.isArray(appState.leaderboards) ? appState.leaderboards : []).forEach(addUser);
+      (appState && Array.isArray(appState.community_validations) ? appState.community_validations : []).forEach(addUser);
+
+      if (!owners.size) {
+        [
+          { user_id: 'usr_101', full_name: 'Emmanuel Polita D.', municipality: 'San Fernando' },
+          { user_id: 'usr_102', full_name: 'Maria Cruz', municipality: 'Guagua' },
+          { user_id: 'usr_104', full_name: 'Juan Dela Cruz', municipality: 'Angeles' },
+          { user_id: 'usr_105', full_name: 'Mark Santos', municipality: 'Mabalacat' },
+          { user_id: 'usr_106', full_name: 'Ana Lazaro', municipality: 'Lubao' }
+        ].forEach(addUser);
+      }
+
+      return [...owners.values()];
+    }
+
+    function readSavedRooms() {
+      const saved = localStorage.getItem(ROOMS_STORAGE_KEY);
+      if (!saved) return [];
+      try {
+        const rooms = JSON.parse(saved);
+        if (!Array.isArray(rooms)) throw new Error('Expected a list of rooms.');
+        return rooms;
+      } catch (error) {
+        console.error('Could not read saved voice rooms.', error);
+        throw new Error('Could not read saved voice rooms. Your data was not changed to prevent overwriting it.');
+      }
+    }
+
+    function uniqueMembers(members, roomOwner) {
+      const byId = new Map();
+      if (Array.isArray(members)) {
+        members.forEach(member => {
+          if (!member || typeof member.id !== 'string' || typeof member.name !== 'string') return;
+          if (!byId.has(member.id)) {
+            byId.set(member.id, {
+              id: member.id,
+              name: member.name,
+              initials: member.initials || member.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase(),
+              municipality: member.municipality || 'Pampanga',
+              isHost: member.id === roomOwner.id || Boolean(member.isHost),
+              isOnSlot: member.isOnSlot !== false,
+              slotNumber: Number.isInteger(member.slotNumber) ? member.slotNumber : null,
+              isMuted: Boolean(member.isMuted),
+              isSpeaking: Boolean(member.isSpeaking),
+              joinedAfter: Number.isInteger(member.joinedAfter) ? member.joinedAfter : 0
+            });
+          }
+        });
+      }
+      return [...byId.values()].slice(0, MAX_ROOM_MEMBERS);
+    }
+
+    function getRoomCapacity(room) {
+      return room && [10, 20, 30].includes(Number(room.slotLimit))
+        ? Number(room.slotLimit)
+        : MAX_SLOTS;
+    }
+
+    function getRoomName(room) {
+      return room && typeof room.roomName === 'string' && room.roomName.trim()
+        ? room.roomName.trim()
+        : `${room.ownerName}'s Room`;
+    }
+
+    function getOrCreateRooms() {
+      const appState = readAppState();
+      const owners = getRoomOwners(appState);
+      const savedRooms = readSavedRooms();
+      const roomByOwner = new Map();
+
+      savedRooms.forEach(room => {
+        if (room && typeof room.ownerId === 'string' && !roomByOwner.has(room.ownerId)) {
+          roomByOwner.set(room.ownerId, room);
+        }
+      });
+
+      const rooms = owners.map(owner => {
+        const existing = roomByOwner.get(owner.id);
+        const members = existing
+          ? uniqueMembers(existing.members, owner)
+          : [{
+              ...owner,
+              isHost: true,
+              isOnSlot: true,
+              slotNumber: 1,
+              isMuted: false,
+              isSpeaking: false
+            }];
+        return {
+          roomId: `room-${encodeURIComponent(owner.id)}`,
+          ownerId: owner.id,
+          ownerName: owner.name,
+          roomName: getRoomName(existing || { ownerName: owner.name }),
+          slotLimit: getRoomCapacity(existing),
+          municipality: owner.municipality,
+          comments: existing && Array.isArray(existing.comments) ? existing.comments : [],
+          members
+        };
+      });
+
+      localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(rooms));
+      return rooms;
+    }
+
+    function renderRooms() {
+      const container = document.getElementById('roomsGrid');
+      const error = document.getElementById('roomsError');
+      try {
+        const rooms = getOrCreateRooms();
+        const state = readAppState();
+        const currentUserId = state && state.users ? String(state.users.user_id) : 'usr_101';
+
+        container.innerHTML = rooms.map(room => {
+          const isMine = room.ownerId === currentUserId;
+          const count = room.members.length;
+          return `
+            <article class="bg-brand-card border border-slate-800 rounded-2xl p-5 flex flex-col gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 shrink-0 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center font-black">
+                    ${escapeHtml(room.ownerName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase())}
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-white truncate">${escapeHtml(getRoomName(room))}</h3>
+                    <p class="text-[11px] text-slate-400 truncate"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(room.municipality)}</p>
+                  </div>
+                </div>
+                ${isMine ? '<span class="shrink-0 text-[9px] font-black text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-full">MY ROOM</span>' : ''}
+              </div>
+              <div class="flex items-center justify-between border-t border-slate-700/70 pt-3">
+                <span class="text-xs text-slate-400"><i class="fa-solid fa-users text-amber-400 mr-1"></i>${count} / ${MAX_ROOM_MEMBERS} members · ${getRoomCapacity(room)} slots</span>
+                <button onclick="openRoom('${escapeHtml(room.roomId)}')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-2 rounded-lg text-xs font-bold">
+                  Join <i class="fa-solid fa-arrow-right ml-1"></i>
+                </button>
+              </div>
+            </article>
+          `;
+        }).join('');
+        error.classList.add('hidden');
+      } catch (roomError) {
+        error.textContent = roomError.message;
+        error.classList.remove('hidden');
+      }
+    }
+
+    function openRoom(roomId) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('roomId', roomId);
+      window.location.href = url.href;
+    }
+
+    function setRoomError(message) {
+      const error = document.getElementById('roomError');
+      if (error) error.textContent = message || '';
+    }
+
+    function setRoomTitleMessage(message) {
+      document.getElementById('roomTitleMessage').textContent = message || '';
+    }
+
+    function startRoomTitleEdit() {
+      if (!activeRoom || !currentUser || currentUser.id !== activeRoom.ownerId) return;
+      document.getElementById('roomNameInput').value = getRoomName(activeRoom);
+      setRoomTitleMessage('');
+      document.getElementById('roomTitleDisplay').classList.add('hidden');
+      document.getElementById('roomTitleEditForm').classList.remove('hidden');
+      document.getElementById('roomNameInput').focus();
+    }
+
+    function cancelRoomTitleEdit() {
+      document.getElementById('roomTitleEditForm').classList.add('hidden');
+      document.getElementById('roomTitleDisplay').classList.remove('hidden');
+      setRoomTitleMessage('');
+    }
+
+    function saveRoomTitle(event) {
+      event.preventDefault();
+      if (!activeRoom || !currentUser || currentUser.id !== activeRoom.ownerId) {
+        setRoomTitleMessage('Only the owner can edit this room.');
+        return;
+      }
+
+      const roomName = document.getElementById('roomNameInput').value.trim();
+      if (!roomName || roomName.length > 60) {
+        setRoomTitleMessage('Enter a room name between 1 and 60 characters.');
+        return;
+      }
+
+      const previousName = activeRoom.roomName;
+      activeRoom.roomName = roomName;
+      if (!saveActiveRoom()) {
+        activeRoom.roomName = previousName;
+        updateRoomHeader();
+        setRoomTitleMessage('The room title could not be saved. Check your browser storage.');
+        return;
+      }
+
+      renderRooms();
+      cancelRoomTitleEdit();
+    }
+
+    function setSlotLimitMessage(message, isError) {
+      const output = document.getElementById('slotLimitMessage');
+      output.textContent = message || '';
+      output.classList.toggle('hidden', !message);
+      output.classList.toggle('text-red-400', Boolean(isError));
+      output.classList.toggle('text-slate-400', !isError);
+    }
+
+    function saveSlotLimit(event) {
+      event.preventDefault();
+      if (!activeRoom || !currentUser || currentUser.id !== activeRoom.ownerId) return;
+
+      const slotLimit = Number(document.getElementById('slotLimitSelect').value);
+      if (![10, 20, 30].includes(slotLimit)) {
+        setSlotLimitMessage('Choose 10, 20, or 30 slots.', true);
+        return;
+      }
+
+      const occupiedBeyondLimit = (activeRoom.members || []).find(member =>
+        member.isOnSlot !== false && member.slotNumber > slotLimit
+      );
+      if (occupiedBeyondLimit) {
+        setSlotLimitMessage(`A slot above ${slotLimit} is still occupied. Move those members before reducing the slot count.`, true);
+        return;
+      }
+
+      const previousLimit = activeRoom.slotLimit;
+      activeRoom.slotLimit = slotLimit;
+      assignSlotNumbers();
+      if (!saveActiveRoom()) {
+        activeRoom.slotLimit = previousLimit;
+        assignSlotNumbers();
+        updateRoomHeader();
+        setSlotLimitMessage('The slots could not be updated. Check your browser storage.', true);
+        return;
+      }
+
+      renderRooms();
+      renderSlots();
+      setSlotLimitMessage(`Updated to ${slotLimit} slots.`, false);
+    }
+
+    function readCurrentUser() {
+      const saved = localStorage.getItem(APP_STATE_KEY);
+      let state = {};
+      if (saved) {
+        try {
+          state = JSON.parse(saved);
+        } catch (error) {
+          console.error('Could not read the saved Amanung Siswan profile.', error);
+          throw new Error('Could not read the saved profile.');
+        }
+      }
+
+      const user = state.users || {};
+      const name = user.full_name || 'Emmanuel Polita D.';
+      const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+      return {
+        id: String(user.user_id || 'usr_101'),
+        name,
+        initials: initials || 'U',
+        municipality: user.municipality || 'San Fernando'
+      };
+    }
+
+    function readRooms() {
+      const saved = localStorage.getItem(ROOMS_STORAGE_KEY);
+      if (!saved) throw new Error('Room list not found. Return to Voice Rooms and try again.');
+      try {
+        const rooms = JSON.parse(saved);
+        if (!Array.isArray(rooms)) throw new Error('Expected a list of rooms.');
+        return rooms;
+      } catch (error) {
+        console.error('Could not read saved voice rooms.', error);
+        throw new Error('Could not read the saved room list.');
+      }
+    }
+
+    function saveActiveRoom() {
+      try {
+        const rooms = readRooms();
+        const index = rooms.findIndex(room => room.roomId === activeRoom.roomId);
+        if (index < 0) throw new Error('Room no longer exists.');
+        rooms[index] = activeRoom;
+        localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(rooms));
+        updateRoomHeader();
+        return true;
+      } catch (error) {
+        console.error('Could not save the room update.', error);
+        setRoomError('The room update could not be saved. Check whether your browser storage has enough space.');
+        return false;
+      }
+    }
+
+    function initializeRoom() {
+      try {
+        currentUser = readCurrentUser();
+        const roomId = new URLSearchParams(window.location.search).get('roomId');
+        activeRoom = readRooms().find(room => room.roomId === roomId) || null;
+
+        if (!activeRoom) {
+          document.getElementById('roomTitle').textContent = 'Room not found';
+          setRoomError('This room could not be found. Return to the Voice Rooms list.');
+          return;
+        }
+
+        const isHost = currentUser.id === activeRoom.ownerId;
+        document.getElementById('roomTitle').textContent = getRoomName(activeRoom);
+        document.getElementById('roomHostInfo').innerHTML = `Host: <strong class="text-amber-500">${escapeHtml(activeRoom.ownerName)}</strong> · ${escapeHtml(activeRoom.municipality)}`;
+        document.getElementById('roomRoleBadge').textContent = isHost ? 'HOST' : 'VIEWER';
+        document.getElementById('roomNameInput').value = getRoomName(activeRoom);
+        document.getElementById('roomTitleDisplay').classList.remove('hidden');
+        document.getElementById('roomTitleEditForm').classList.add('hidden');
+        document.getElementById('slotLimitForm').classList.toggle('hidden', !isHost);
+        document.getElementById('slotLimitSelect').value = String(getRoomCapacity(activeRoom));
+        setSlotLimitMessage('');
+        document.getElementById('slotHeading').textContent = `Voice Slots (Max ${getRoomCapacity(activeRoom)})`;
+        document.getElementById('roomJoinDescription').textContent = isHost
+          ? 'As the host, you can manage the room and choose a slot.'
+          : 'You are viewing this room. Join, leave, or switch slots, mute or unmute, and comment. Only the owner can use host controls.';
+        document.getElementById('roomRoleNote').textContent = isHost
+          ? 'You are the host of this room.'
+          : 'Viewer: you can join, leave, or switch slots and mute or unmute. Only the owner can use host controls.';
+        assignSlotNumbers();
+        joinToken = sessionStorage.getItem(joinTokenKey());
+        joined = Boolean(joinToken && findCurrentMember());
+
+        if (joined) {
+          renderJoinedRoom();
+        } else {
+          renderJoinPrompt();
+        }
+        updateRoomHeader();
+      } catch (error) {
+        console.error('Could not open this voice room.', error);
+        setRoomError(error.message);
+      }
+    }
+
+    function findCurrentMember() {
+      return activeRoom && Array.isArray(activeRoom.members)
+        ? activeRoom.members.find(member => member.id === currentUser.id)
+        : null;
+    }
+
+    function joinTokenKey() {
+      return `${JOIN_TOKEN_PREFIX}${activeRoom.roomId}`;
+    }
+
+    function renderJoinPrompt() {
+      joined = false;
+      document.getElementById('joinPrompt').classList.remove('hidden');
+      document.getElementById('roomContent').classList.add('hidden');
+      document.getElementById('leaveRoomBtn').classList.add('hidden');
+      document.getElementById('btnToggleMic').disabled = true;
+      document.getElementById('btnJoinSlot').disabled = true;
+      document.getElementById('userCountText').textContent = `${activeRoom.members.length} / ${MAX_ROOM_MEMBERS}`;
+    }
+
+    function renderJoinedRoom() {
+      joined = true;
+      document.getElementById('joinPrompt').classList.add('hidden');
+      document.getElementById('roomContent').classList.remove('hidden');
+      document.getElementById('leaveRoomBtn').classList.remove('hidden');
+      document.getElementById('btnToggleMic').disabled = false;
+      document.getElementById('btnJoinSlot').disabled = false;
+      renderSlots();
+      renderComments();
+    }
+
+    function joinRoom() {
+      if (!activeRoom || !currentUser) return;
+      const members = Array.isArray(activeRoom.members) ? activeRoom.members : [];
+      let member = members.find(item => item.id === currentUser.id);
+
+      if (!member && members.length >= MAX_ROOM_MEMBERS) {
+        setRoomError(`This room is full. It can hold up to ${MAX_ROOM_MEMBERS} members.`);
+        return;
+      }
+      if (!member) {
+        const isHost = currentUser.id === activeRoom.ownerId;
+        member = {
+          ...currentUser,
+          isHost,
+          isOnSlot: isHost,
+          slotNumber: isHost ? 1 : null,
+          isMuted: !isHost,
+          isSpeaking: false,
+          joinedAfter: (activeRoom.comments || []).length
+        };
+        members.push(member);
+      } else {
+        const isHost = currentUser.id === activeRoom.ownerId;
+        member.isOnSlot = isHost;
+        member.slotNumber = isHost ? 1 : null;
+        member.isMuted = !isHost;
+        member.joinedAfter = (activeRoom.comments || []).length;
+      }
+
+      activeRoom.members = members;
+      assignSlotNumbers();
+      if (!saveActiveRoom()) return;
+
+      try {
+        joinToken = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        sessionStorage.setItem(joinTokenKey(), joinToken);
+        setRoomError('');
+        renderJoinedRoom();
+      } catch (error) {
+        console.error('Could not start the room session.', error);
+        setRoomError('The room session could not be started. Check your browser storage settings.');
+      }
+    }
+
+    function updateRoomHeader() {
+      if (!activeRoom) return;
+      const members = Array.isArray(activeRoom.members) ? activeRoom.members : [];
+      const isOwner = currentUser && currentUser.id === activeRoom.ownerId;
+      document.getElementById('roomTitle').textContent = getRoomName(activeRoom);
+      document.getElementById('userCountText').textContent = `${members.length} / ${MAX_ROOM_MEMBERS}`;
+      document.getElementById('slotHeading').textContent = `Voice Slots (Max ${getRoomCapacity(activeRoom)})`;
+      document.getElementById('editRoomTitleBtn').classList.toggle('hidden', !isOwner);
+      document.getElementById('slotLimitForm').classList.toggle('hidden', !isOwner);
+      document.getElementById('slotLimitSelect').value = String(getRoomCapacity(activeRoom));
+    }
+
+    function assignSlotNumbers() {
+      const capacity = getRoomCapacity(activeRoom);
+      const occupied = new Set();
+      (activeRoom.members || []).forEach(member => {
+        if (member.isOnSlot === false) {
+          member.slotNumber = null;
+          return;
+        }
+        if (Number.isInteger(member.slotNumber) && member.slotNumber >= 1 && member.slotNumber <= capacity && !occupied.has(member.slotNumber)) {
+          occupied.add(member.slotNumber);
+          return;
+        }
+        let slotNumber = 1;
+        while (occupied.has(slotNumber) && slotNumber <= capacity) slotNumber++;
+        if (slotNumber > capacity) {
+          member.isOnSlot = false;
+          member.isMuted = true;
+          member.slotNumber = null;
+          return;
+        }
+        member.slotNumber = slotNumber;
+        occupied.add(slotNumber);
+      });
+    }
+
+    function findAvailableSlot(excludedMember) {
+      const capacity = getRoomCapacity(activeRoom);
+      const occupied = new Set((activeRoom.members || [])
+        .filter(member => member !== excludedMember && member.isOnSlot !== false)
+        .map(member => member.slotNumber));
+      for (let slotNumber = 1; slotNumber <= capacity; slotNumber++) {
+        if (!occupied.has(slotNumber)) return slotNumber;
+      }
+      return null;
+    }
+
+    function renderSlots() {
+      const container = document.getElementById('slotsGrid');
+      const membersBySlot = new Map((activeRoom.members || [])
+        .filter(member => member.isOnSlot !== false && Number.isInteger(member.slotNumber))
+        .map(member => [member.slotNumber, member]));
+      container.innerHTML = '';
+
+      for (let index = 0; index < getRoomCapacity(activeRoom); index++) {
+        const slotId = index + 1;
+        const member = membersBySlot.get(slotId) || null;
+        const slotCard = document.createElement('div');
+        slotCard.className = `bg-brand-card border rounded-2xl p-3 flex flex-col items-center justify-between text-center relative transition hover:border-slate-700 min-h-[120px] ${
+          member && member.isSpeaking ? 'is-speaking border-amber-500' : 'border-slate-800'
+        }`;
+
+        if (member) {
+          const isMe = member.id === currentUser.id;
+          slotCard.innerHTML = `
+            ${member.id === activeRoom.ownerId ? '<span class="absolute top-2 left-2 bg-amber-500 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded">HOST</span>' : ''}
+            ${currentUser.id === activeRoom.ownerId && !isMe ? `
+              <button onclick="openHostMenu(${slotId})" aria-label="Manage ${escapeHtml(member.name)}" class="absolute top-2 right-2 text-slate-400 hover:text-white p-1 text-xs">
+                <i class="fa-solid fa-ellipsis-vertical"></i>
+              </button>
+            ` : ''}
+            <div class="w-12 h-12 rounded-full ${isMe ? 'bg-amber-500 text-slate-950 font-extrabold' : 'bg-slate-800 text-slate-200'} border border-slate-700 flex items-center justify-center font-bold text-sm my-1 shadow">
+              ${escapeHtml(member.initials)}
+            </div>
+            <div class="w-full">
+              <p class="text-xs font-bold text-white truncate max-w-[100px] mx-auto">${escapeHtml(member.name)}</p>
+              <span class="text-[10px] text-slate-400 block">Slot #${slotId}</span>
+            </div>
+            <div class="mt-1">
+              ${member.isMuted
+                ? '<span class="text-red-400 text-xs" title="Muted"><i class="fa-solid fa-microphone-slash"></i></span>'
+                : '<span class="text-emerald-400 text-xs" title="Mic active"><i class="fa-solid fa-microphone"></i></span>'}
+            </div>
+          `;
+        } else {
+          slotCard.onclick = () => takeEmptySlot(slotId);
+          slotCard.className += ' cursor-pointer hover:bg-slate-800/40 border-dashed';
+          slotCard.innerHTML = `
+            <div class="w-10 h-10 rounded-full border border-slate-700/60 text-slate-500 flex items-center justify-center text-sm my-auto">
+              <i class="fa-solid fa-plus"></i>
+            </div>
+            <span class="text-[10px] text-slate-500 font-bold">Slot #${slotId} (Vacant)</span>
+          `;
+        }
+        container.appendChild(slotCard);
+      }
+      updateControlButtons();
+    }
+
+    function takeEmptySlot(slotNumber) {
+      if (!joined) return;
+      const member = findCurrentMember();
+      if (!member || !Number.isInteger(slotNumber) || slotNumber < 1 || slotNumber > getRoomCapacity(activeRoom)) return;
+      const occupant = (activeRoom.members || []).find(item => item.isOnSlot !== false && item.slotNumber === slotNumber);
+      if (occupant && occupant.id !== currentUser.id) return;
+      if (member.isOnSlot !== false && member.slotNumber === slotNumber) return;
+      member.isOnSlot = true;
+      member.slotNumber = slotNumber;
+      member.isMuted = false;
+      member.isSpeaking = false;
+      if (saveActiveRoom()) renderSlots();
+    }
+
+    function requestOrLeaveSlot() {
+      if (!joined) return;
+      const member = findCurrentMember();
+      if (!member) return;
+      if (member.isOnSlot !== false) {
+        member.isOnSlot = false;
+        member.slotNumber = null;
+        member.isMuted = true;
+        member.isSpeaking = false;
+      } else {
+        const slotNumber = findAvailableSlot();
+        if (slotNumber === null) {
+          alert(`The room is full. It has a maximum of ${getRoomCapacity(activeRoom)} slots.`);
+          return;
+        }
+        member.isOnSlot = true;
+        member.slotNumber = slotNumber;
+        member.isMuted = false;
+      }
+
+      if (saveActiveRoom()) renderSlots();
+    }
+
+    function toggleMyMic() {
+      if (!joined) return;
+      const member = findCurrentMember();
+      if (!member || member.isOnSlot === false) {
+        alert('Join a slot before turning on your mic.');
+        return;
+      }
+      member.isMuted = !member.isMuted;
+      member.isSpeaking = false;
+      if (saveActiveRoom()) renderSlots();
+    }
+
+    function updateControlButtons() {
+      const member = findCurrentMember();
+      const micButton = document.getElementById('btnToggleMic');
+      if (!micButton || !member) return;
+
+      const micIcon = document.getElementById('myMicIcon');
+      const micText = document.getElementById('myMicText');
+      const slotText = document.getElementById('btnJoinSlotText');
+      micButton.classList.remove('hidden');
+      micButton.disabled = !joined || member.isOnSlot === false;
+      if (member.isOnSlot === false || member.isMuted) {
+        micIcon.className = member.isOnSlot === false
+          ? 'fa-solid fa-microphone-slash text-slate-500'
+          : 'fa-solid fa-microphone-slash text-red-400';
+        micText.innerText = member.isOnSlot === false ? 'Not in a Slot' : 'Muted';
+      } else {
+        micIcon.className = 'fa-solid fa-microphone text-emerald-400';
+        micText.innerText = 'Unmuted';
+      }
+      slotText.innerText = member.isOnSlot === false ? 'Join a Slot' : 'Leave Slot';
+    }
+
+    function openHostMenu(slotId) {
+      const member = (activeRoom.members || []).find(item => item.isOnSlot !== false && item.slotNumber === slotId);
+      if (!member || member.id === currentUser.id || currentUser.id !== activeRoom.ownerId) return;
+      selectedTargetSlot = member;
+      document.getElementById('modalTargetName').innerText = member.name;
+      document.getElementById('modalTargetInitials').innerText = member.initials;
+      document.getElementById('modalTargetSlot').innerText = `Slot #${slotId}`;
+      document.getElementById('hostControlModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('hostControlModal').classList.add('hidden');
+      selectedTargetSlot = null;
+    }
+
+    function hostMuteTargetUser() {
+      if (!selectedTargetSlot || currentUser.id !== activeRoom.ownerId) return;
+      selectedTargetSlot.isMuted = true;
+      selectedTargetSlot.isSpeaking = false;
+      if (saveActiveRoom()) renderSlots();
+      closeModal();
+    }
+
+    function hostKickTargetUser() {
+      if (!selectedTargetSlot || currentUser.id !== activeRoom.ownerId) return;
+      activeRoom.members = activeRoom.members.filter(member => member.id !== selectedTargetSlot.id);
+      if (saveActiveRoom()) renderSlots();
+      closeModal();
+    }
+
+    function getVisibleComments() {
+      const comments = activeRoom && Array.isArray(activeRoom.comments) ? activeRoom.comments : [];
+      const member = findCurrentMember();
+      if (!member) return [];
+      return comments.filter(comment => comment && comment.sequence >= (member.joinedAfter || 0));
+    }
+
+    function renderComments() {
+      const list = document.getElementById('commentsList');
+      const count = document.getElementById('commentCount');
+      try {
+        const comments = getVisibleComments();
+        count.textContent = `${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}`;
+        list.innerHTML = comments.length ? comments.map(comment => `
+          <article class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between gap-3 mb-1">
+              <strong class="text-xs text-amber-300">${escapeHtml(comment.name)}</strong>
+              <time class="text-[10px] text-slate-500">${escapeHtml(comment.time)}</time>
+            </div>
+            <p class="text-sm text-slate-200 whitespace-pre-wrap break-words">${escapeHtml(comment.text)}</p>
+          </article>
+        `).join('') : '<p class="text-xs text-slate-500 py-3">No comments yet for this session.</p>';
+      } catch (error) {
+        list.textContent = error.message;
+        count.textContent = 'Unavailable';
+      }
+    }
+
+    function postComment(event) {
+      event.preventDefault();
+      if (!joined || !findCurrentMember()) {
+        setRoomError('Join the room before posting a comment.');
+        return;
+      }
+      const input = document.getElementById('commentInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      try {
+        const comments = Array.isArray(activeRoom.comments) ? [...activeRoom.comments] : [];
+        comments.push({
+          sequence: comments.length,
+          name: currentUser.name,
+          text,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+        activeRoom.comments = comments;
+        if (!saveActiveRoom()) return;
+        input.value = '';
+        setRoomError('');
+        renderComments();
+      } catch (error) {
+        console.error('Could not save the room comment.', error);
+        setRoomError('The comment could not be saved to this browser session.');
+      }
+    }
+
+    function clearRoomSession() {
+      if (!activeRoom || !joinToken) return;
+      sessionStorage.removeItem(joinTokenKey());
+      if (Array.isArray(activeRoom.members)) {
+        activeRoom.members = activeRoom.members.filter(member => member.id !== currentUser.id);
+        saveActiveRoom();
+      }
+      joined = false;
+      joinToken = null;
+    }
+
+    function leaveRoom() {
+      clearRoomSession();
+      window.location.href = './voice-room.html';
+    }
+
+    function showRoomView() {
+      document.getElementById('roomsListView').classList.add('hidden');
+      document.getElementById('roomView').classList.remove('hidden');
+    }
+
+    function showRoomsList() {
+      document.getElementById('roomsListView').classList.remove('hidden');
+      document.getElementById('roomView').classList.add('hidden');
+      const params = new URLSearchParams(window.location.search);
+      params.delete('roomId');
+      window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}`);
+      renderRooms();
+    }
+
+    document.getElementById('backToRoomsBtn').addEventListener('click', showRoomsList);
+
+    window.addEventListener('pagehide', clearRoomSession);
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) window.location.reload();
+    });
+
+    window.addEventListener('storage', event => {
+      if (event.key !== ROOMS_STORAGE_KEY || !activeRoom) return;
+      try {
+        activeRoom = readRooms().find(room => room.roomId === activeRoom.roomId) || activeRoom;
+        updateRoomHeader();
+        if (joined) {
+          renderSlots();
+          renderComments();
+        }
+      } catch (error) {
+        console.error('Could not refresh the open room.', error);
+        setRoomError('The room could not be refreshed. Return to the list and try again.');
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderRooms();
+      const roomId = new URLSearchParams(window.location.search).get('roomId');
+      if (roomId) {
+        showRoomView();
+        initializeRoom();
+      } else {
+        showRoomsList();
+      }
+    });
+  </script>
+</body>
+</html>

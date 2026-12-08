@@ -1,0 +1,66 @@
+@keyframes speakingRing {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, .6); }
+  70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+.is-speaking {
+  animation: speakingRing 1.5s infinite ease-in-out;
+  border-color: #f59e0b !important;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #050b14; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+
+@media (max-width: 640px) {
+  body.p-4 {
+    padding: 12px;
+  }
+
+  body > header.p-4 {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  body > main.my-6 {
+    margin-top: 16px;
+    margin-bottom: 16px;
+  }
+
+  #roomsListView > div:first-child {
+    margin-bottom: 16px;
+  }
+
+  #roomsGrid {
+    gap: 12px;
+  }
+
+  #roomsGrid > article {
+    gap: 12px;
+    padding: 16px;
+  }
+
+  #roomView > header {
+    gap: 12px;
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+
+  #joinPrompt {
+    padding: 24px 16px;
+  }
+
+  #roomContent .mt-6 {
+    margin-top: 16px;
+  }
+
+  #roomContent .p-4,
+  #roomContent .p-5 {
+    padding: 12px;
+  }
+
+  #roomContent #slotsGrid {
+    gap: 10px;
+  }
+}

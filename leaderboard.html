@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050b14">
+  <meta name="description" content="View Kapampangan learner rankings in Amanung Siswan.">
+  <title>Leaderboards - Amanung Siswan</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/image.png" type="image/png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              bg: '#050b14',
+              dark: '#0d172a',
+              card: '#1e293b',
+              cardInner: '#17243a',
+              accent: '#f59e0b',
+              accentHover: '#d97706',
+              orange: '#f59e0b'
+            }
+          },
+          animation: {
+            'pulse-subtle': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <script src="js/theme.js"></script>
+</head>
+<body class="min-h-screen bg-brand-bg text-slate-100" data-page="leaderboards">
+  <div class="app-frame">
+    <header class="topbar">
+      <a class="brand-lockup" href="index.html" aria-label="Amanung Siswan home">
+        <img class="brand-logo" src="assets/image.png" alt="Amanung Siswan logo">
+        <small class="brand-subtitle">Kapampangan Learning System</small>
+      </a>
+      <div class="topbar-actions">
+        <span class="session-status"><span class="status-dot"></span> Session Hook Active</span>
+        <button id="pwaInstallBtn" class="hidden install-button" onclick="installPWA()">
+          <i class="fa-solid fa-download"></i> Install App
+        </button>
+      </div>
+    </header>
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Main navigation">
+        <div class="sidebar-section-label">MENU</div>
+        <nav class="side-nav">
+          <a id="side-nav-home" class="side-nav-item" href="index.html"><i class="fa-solid fa-house"></i><span>Home Dashboard</span></a>
+          <a id="side-nav-learn" class="side-nav-item" href="vocabulary.html"><i class="fa-solid fa-book-open"></i><span>Vocabulary &amp; Audio</span></a>
+          <a id="side-nav-forum" class="side-nav-item" href="forum.html"><i class="fa-solid fa-comments"></i><span>Community Forum</span></a>
+          <a id="side-nav-leaderboards" class="side-nav-item" href="leaderboard.html"><i class="fa-solid fa-trophy"></i><span>Leaderboards</span></a>
+          <a id="side-nav-profile" class="side-nav-item" href="profile.html"><i class="fa-solid fa-user"></i><span>User Profile</span></a>
+          <a class="side-nav-item" href="voice-room.html"><i class="fa-solid fa-microphone-lines"></i><span>Voice Room</span></a>
+          <a class="side-nav-item logout-link" href="logout.html"><i class="fa-solid fa-right-from-bracket"></i><span>Log Out</span></a>
+        </nav>
+        <div class="sidebar-bottom">
+          <div id="sidebarUserCard" class="sidebar-user-card"></div>
+          <p class="sidebar-version">PWA Demo • Kapampangan learning</p>
+        </div>
+      </aside>
+      <main id="appContent" class="app-content" tabindex="-1"></main>
+    </div>
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <a id="mob-nav-home" class="mob-nav-item" href="index.html"><i class="fa-solid fa-house"></i><span>Home</span></a>
+      <a id="mob-nav-learn" class="mob-nav-item" href="vocabulary.html"><i class="fa-solid fa-book-open"></i><span>Learn</span></a>
+      <a class="mob-nav-item" href="voice-room.html" aria-label="Voice Room"><i class="fa-solid fa-microphone-lines"></i><span>Voice</span></a>
+      <a id="mob-nav-forum" class="mob-nav-item" href="forum.html"><i class="fa-solid fa-comments"></i><span>Forum</span></a>
+      <a id="mob-nav-leaderboards" class="mob-nav-item" href="leaderboard.html"><i class="fa-solid fa-trophy"></i><span>Leaderboards</span></a>
+      <a id="mob-nav-profile" class="mob-nav-item" href="profile.html"><i class="fa-solid fa-user"></i><span>Profile</span></a>
+    </nav>
+  </div>
+  <div id="modalOverlay" class="modal-overlay hidden" onclick="if (event.target === this) closeModal()">
+    <section id="modalBody" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section>
+  </div>
+  <script src="js/script.js"></script>
+</body>
+</html>

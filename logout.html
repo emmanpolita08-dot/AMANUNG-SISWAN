@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050b14">
+  <title>Logging Out - Amanung Siswan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <script src="js/theme.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { bg: '#050b14', dark: '#0d172a', accent: '#f59e0b' }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-brand-bg text-white flex items-center justify-center p-4">
+  <main class="bg-brand-dark border border-slate-800 p-8 rounded-3xl max-w-sm w-full text-center shadow-2xl space-y-6">
+    <div class="w-16 h-16 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto text-amber-500 text-2xl">
+      <i class="fa-solid fa-right-from-bracket"></i>
+    </div>
+    <div>
+      <h1 class="text-xl font-black text-white">You have been logged out!</h1>
+      <p class="text-xs text-slate-400 mt-2">Your Amanung Siswan session has been cleared from this browser.</p>
+    </div>
+    <a href="index.html" class="block w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow-lg">
+      Return to Dashboard
+    </a>
+  </main>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      localStorage.removeItem('amanung_siswan_db_web');
+    });
+  </script>
+</body>
+</html>

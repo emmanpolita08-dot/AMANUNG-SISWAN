@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050b14">
+  <meta name="description" content="A reversible preview of the Amanung Siswan community engagement system.">
+  <title>Engagement Preview - Amanung Siswan</title>
+  <link rel="icon" href="assets/image.png" type="image/png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/engagement-preview.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <script src="js/theme.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand-lockup" href="index.html" aria-label="Return to Amanung Siswan">
+      <img class="brand-logo" src="assets/image.png" alt="">
+      <span>
+        <strong class="preview-brand-name">Amanung Siswan</strong>
+        <small class="brand-subtitle">Engagement concept preview</small>
+      </span>
+    </a>
+    <div class="topbar-actions">
+      <span class="preview-mode"><span class="preview-dot"></span> PREVIEW ONLY</span>
+      <button id="resetPreview" class="reset-preview" type="button">
+        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+      </button>
+    </div>
+  </header>
+
+  <main class="engagement-shell">
+    <section class="engagement-hero">
+      <span class="eyebrow"><i class="fa-solid fa-flask" aria-hidden="true"></i> Reversible feature preview</span>
+      <h1>Recognize meaningful participation.</h1>
+      <p>Learning, expert review, and community support can all contribute to a healthier Kapampangan learning space.</p>
+      <div class="points-principle">
+        <i class="fa-solid fa-award" aria-hidden="true"></i>
+        <span><strong>Points show achievement, not money or a game score.</strong> This demo uses sample data only and saves nothing.</span>
+      </div>
+    </section>
+
+    <section class="role-section" aria-labelledby="roleHeading">
+      <div class="section-heading">
+        <div>
+          <h2 id="roleHeading">Preview by role</h2>
+          <p>Each role helps the community in a different way.</p>
+        </div>
+        <span class="manual-tag"><i class="fa-solid fa-hand" aria-hidden="true"></i> Manual review to start</span>
+      </div>
+      <div class="role-tabs" role="tablist" aria-label="Engagement roles">
+        <button class="role-tab is-active" type="button" role="tab" aria-selected="true" data-role="learner">
+          <i class="fa-solid fa-book-open" aria-hidden="true"></i> Learner
+        </button>
+        <button class="role-tab" type="button" role="tab" aria-selected="false" data-role="expert">
+          <i class="fa-solid fa-user-check" aria-hidden="true"></i> Expert
+        </button>
+        <button class="role-tab" type="button" role="tab" aria-selected="false" data-role="community">
+          <i class="fa-solid fa-people-group" aria-hidden="true"></i> Community
+        </button>
+      </div>
+    </section>
+
+    <div class="engagement-grid">
+      <section class="activity-panel" aria-live="polite">
+        <div class="role-intro">
+          <span id="roleIcon" class="role-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span>
+          <div>
+            <p id="roleLabel" class="role-label">LEARNER ENGAGEMENT</p>
+            <h2 id="roleTitle">Grow your vocabulary</h2>
+            <p id="roleDescription" class="role-description">Small, consistent learning actions build lasting language skills.</p>
+          </div>
+        </div>
+        <div id="activityList" class="activity-list"></div>
+        <p id="previewFeedback" class="preview-feedback" role="status">Try an activity to see how points could work. Nothing is saved.</p>
+      </section>
+
+      <aside class="summary-column">
+        <section class="summary-card" aria-labelledby="pointsHeading">
+          <div class="summary-card-heading">
+            <span class="summary-icon"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
+            <span class="demo-label">SAMPLE PROFILE</span>
+          </div>
+          <h2 id="pointsHeading">Achievement points</h2>
+          <p class="points-total"><span id="pointsTotal">120</span><small> pts</small></p>
+          <div class="progress-track" aria-hidden="true"><span id="milestoneProgress"></span></div>
+          <p id="milestoneText" class="milestone-text">30 points to the next recognition milestone</p>
+          <p class="summary-note">Points recognize useful effort. They are not redeemable and do not determine a learner's worth.</p>
+        </section>
+
+        <section class="reviewers-card" aria-labelledby="reviewersHeading">
+          <div class="reviewers-heading">
+            <div>
+              <p class="role-label">COMMUNITY TRUST</p>
+              <h2 id="reviewersHeading">Helpful reviewers</h2>
+            </div>
+            <i class="fa-solid fa-ranking-star" aria-hidden="true"></i>
+          </div>
+          <p class="reviewers-caption">Recognition favors consistent, useful feedback—not simply casting the most votes.</p>
+          <ol class="reviewer-list">
+            <li><span class="reviewer-avatar">ML</span><span class="reviewer-name">Maria L.</span><strong>42 reviews</strong></li>
+            <li><span class="reviewer-avatar">JD</span><span class="reviewer-name">Juan D.</span><strong>36 reviews</strong></li>
+            <li><span class="reviewer-avatar current">YO</span><span class="reviewer-name">Your demo profile</span><strong>18 reviews</strong></li>
+          </ol>
+        </section>
+      </aside>
+    </div>
+
+    <section class="scoring-section" aria-labelledby="scoringHeading">
+      <div class="section-heading">
+        <div>
+          <h2 id="scoringHeading">A balanced starting point</h2>
+          <p>These are suggested signals from your notes; event and sponsor recognition stays manual.</p>
+        </div>
+      </div>
+      <div class="scoring-grid">
+        <article class="scoring-card">
+          <span class="scoring-number">01</span>
+          <h3>Learning evidence</h3>
+          <p>Practice, new words, and example sentences reward real learning progress.</p>
+        </article>
+        <article class="scoring-card">
+          <span class="scoring-number">02</span>
+          <h3>Expert validation</h3>
+          <p>A verified expert endorsement can automatically recognize a helpful contribution.</p>
+        </article>
+        <article class="scoring-card">
+          <span class="scoring-number">03</span>
+          <h3>Community support</h3>
+          <p>Helpful forum feedback, language events, and sponsorship can be recorded with human review.</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="preview-footer">
+      <span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Isolated demo — no account or app data is changed.</span>
+      <a href="index.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to the app</a>
+    </footer>
+  </main>
+  <script src="js/engagement-preview.js"></script>
+</body>
+</html>
