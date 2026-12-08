@@ -17,6 +17,14 @@ function renderProfileScreen() {
       </div>
     </div>
 
+    <section class="bg-brand-card rounded-2xl p-5 border border-slate-800 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-sm font-bold text-white">Appearance</h2>
+        <p class="text-xs text-slate-400 mt-1">Choose the display mode for the website.</p>
+      </div>
+      ${getThemeToggleMarkup()}
+    </section>
+
     ${profileViewMode === 'overview' ? `
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="bg-brand-card rounded-2xl p-6 border border-slate-800 text-center flex flex-col items-center justify-center">

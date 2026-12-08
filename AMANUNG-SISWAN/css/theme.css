@@ -1,0 +1,144 @@
+html[data-theme="light"] {
+  color-scheme: light;
+  background: #f1f5f9;
+}
+
+html[data-theme="light"] body {
+  color: #0f172a !important;
+  background-color: #f1f5f9 !important;
+}
+
+html[data-theme="light"] .bg-brand-bg {
+  background-color: #f1f5f9 !important;
+}
+
+html[data-theme="light"] .bg-brand-dark,
+html[data-theme="light"] .bg-brand-card,
+html[data-theme="light"] .bg-brand-cardInner,
+html[data-theme="light"] .bg-slate-950,
+html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] [class~="bg-slate-900/60"],
+html[data-theme="light"] [class~="bg-slate-900/80"],
+html[data-theme="light"] .bg-slate-800,
+html[data-theme="light"] [class~="bg-slate-800/40"],
+html[data-theme="light"] .bg-slate-700 {
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .text-white,
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .text-slate-300 {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-slate-400 {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .text-slate-500 {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .border-slate-800,
+html[data-theme="light"] .border-slate-700,
+html[data-theme="light"] .border-slate-600,
+html[data-theme="light"] [class~="border-slate-800/80"],
+html[data-theme="light"] [class~="border-slate-700/70"],
+html[data-theme="light"] [class~="border-slate-700/60"] {
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .topbar,
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .mobile-nav {
+  color: #0f172a;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .brand-lockup {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .side-nav-item,
+html[data-theme="light"] .mob-nav-item {
+  color: #475569;
+}
+
+html[data-theme="light"] .side-nav-item:hover,
+html[data-theme="light"] .side-nav-item:focus-visible,
+html[data-theme="light"] .hover\:bg-slate-700:hover,
+html[data-theme="light"] .hover\:bg-slate-800:hover {
+  color: #0f172a;
+  background-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .modal-card {
+  color: #0f172a;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .theme-toggle {
+  color: #0f172a;
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  color: #f8fafc;
+  background: #172338;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  border-color: #f59e0b;
+  outline: none;
+}
+
+.theme-toggle i {
+  color: #f59e0b;
+}
+
+html[data-theme="light"] .engagement-shell .activity-panel,
+html[data-theme="light"] .engagement-shell .summary-card,
+html[data-theme="light"] .engagement-shell .reviewers-card,
+html[data-theme="light"] .engagement-shell .scoring-card {
+  color: #0f172a;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .engagement-hero h1,
+html[data-theme="light"] .engagement-shell h2,
+html[data-theme="light"] .engagement-shell h3,
+html[data-theme="light"] .preview-brand-name {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .engagement-shell p {
+  color: #475569;
+}
+
+@media (max-width: 760px) {
+  .theme-toggle {
+    width: 100%;
+    min-height: 46px;
+  }
+}

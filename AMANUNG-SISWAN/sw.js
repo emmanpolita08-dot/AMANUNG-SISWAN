@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amanung-siswan-v18';
+const CACHE_NAME = 'amanung-siswan-v19';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -13,8 +13,10 @@ const APP_ASSETS = [
   './js/profile.js',
   './js/rooms.js',
   './js/script.js',
+  './js/theme.js',
   './js/voice-room.js',
   './css/style.css',
+  './css/theme.css',
   './css/voice-room.css',
   './manifest.json',
   './assets/image.png',
