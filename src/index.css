@@ -1,0 +1,954 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: #0b1f32;
+}
+
+.app-shell {
+  --page-bg: #f2f4f7;
+  --panel-bg: #ffffff;
+  --text-primary: #0b1f32;
+  --text-secondary: #4c6173;
+  --border-color: #dfe6ec;
+  --field-bg: #f2f4f7;
+  --field-text: #111827;
+  --feedback-error-bg: #fff1f2;
+  --feedback-error-text: #881337;
+  --feedback-error-border: #fda4af;
+  --feedback-success-bg: #ecfdf5;
+  --feedback-success-text: #065f46;
+  --feedback-success-border: #6ee7b7;
+  background-color: var(--page-bg);
+  color: var(--text-primary);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.app-shell[data-theme='dark'] {
+  --page-bg: #0b1f32;
+  --panel-bg: #12273d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #c7d4df;
+  --border-color: #2d425a;
+  --field-bg: #1d3045;
+  --field-text: #f4f7fb;
+  --feedback-error-bg: #4c1d2b;
+  --feedback-error-text: #ffe4e6;
+  --feedback-error-border: #9f1239;
+  --feedback-success-bg: #123b2b;
+  --feedback-success-text: #d1fae5;
+  --feedback-success-border: #047857;
+}
+
+.feedback-banner {
+  border-bottom: 1px solid;
+}
+
+.feedback-banner-error {
+  background-color: var(--feedback-error-bg);
+  border-color: var(--feedback-error-border);
+  color: var(--feedback-error-text);
+}
+
+.feedback-banner-success {
+  background-color: var(--feedback-success-bg);
+  border-color: var(--feedback-success-border);
+  color: var(--feedback-success-text);
+}
+
+.feedback-banner-dismiss {
+  color: inherit;
+}
+
+.feedback-banner-dismiss:hover {
+  opacity: 0.75;
+}
+
+.app-shell > header,
+.app-shell .auth-form-panel {
+  background-color: var(--panel-bg);
+  border-color: var(--border-color);
+}
+
+.otp-send-button {
+  background-color: var(--panel-bg);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.otp-send-button:hover:not(:disabled) {
+  background-color: var(--field-bg);
+}
+
+.app-shell main {
+  background-color: var(--page-bg);
+}
+
+/* Gold in light mode (readable on white), brand yellow in dark mode, like the eyebrow on the left panel. */
+.auth-panel-eyebrow {
+  color: #a16207;
+}
+
+.app-shell[data-theme='dark'] .auth-panel-eyebrow {
+  color: #ffcc00;
+}
+
+.app-shell[data-theme='dark'] .brand-name,
+.app-shell[data-theme='dark'] header nav button:not(.create-account) {
+  color: var(--text-primary);
+}
+
+.app-shell[data-theme='dark'] .theme-toggle {
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.app-shell[data-theme='dark'] .theme-toggle:hover {
+  background-color: #26384c;
+}
+
+.auth-view input,
+.auth-view select,
+.auth-view .location-trigger {
+  background-color: var(--field-bg);
+  border-color: var(--border-color);
+  color: var(--field-text);
+  border-radius: 6px;
+}
+
+.auth-view label {
+  color: #0b1f32;
+}
+
+.app-shell[data-theme='dark'] .auth-form-panel h2,
+.app-shell[data-theme='dark'] .auth-form-panel label,
+.app-shell[data-theme='dark'] .auth-form-panel .text-slate-700 {
+  color: #e5edf5 !important;
+}
+
+.app-shell[data-theme='dark'] .auth-form-panel p.text-slate-600,
+.app-shell[data-theme='dark'] .auth-form-panel .text-slate-500 {
+  color: #aebdcb !important;
+}
+
+.app-shell[data-theme='dark'] .auth-form-panel .text-slate-400 {
+  color: #9aabba !important;
+}
+
+.app-shell[data-theme='dark'] .auth-view input {
+  color-scheme: dark;
+}
+
+.location-menu {
+  background-color: var(--panel-bg);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.location-search {
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+.location-search input {
+  background-color: transparent !important;
+  border: 0 !important;
+  color: var(--text-primary) !important;
+  outline: none;
+}
+
+.location-search input::placeholder {
+  color: var(--text-secondary);
+}
+
+.location-option {
+  color: var(--text-primary);
+}
+
+.location-option:hover,
+.location-option:focus-visible {
+  background-color: color-mix(in srgb, #0b1f32 13%, transparent);
+  outline: none;
+}
+
+.location-option.is-selected {
+  background-color: #d9eff8;
+  color: #07547b;
+}
+
+.app-shell[data-theme='dark'] .location-option.is-selected {
+  background-color: #174d69;
+  color: #e0f5ff;
+}
+
+.id-type-option input[type='radio'] {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.app-shell[data-theme='dark'] .id-scan-panel {
+  background-color: var(--field-bg);
+  border-color: var(--border-color);
+}
+
+.app-shell[data-theme='dark'] .id-scan-panel .text-\[\#0b1f32\] {
+  color: #f1f5f9;
+}
+
+.app-shell[data-theme='dark'] .id-type-option {
+  background-color: var(--panel-bg);
+  border-color: var(--border-color);
+}
+
+.app-shell[data-theme='dark'] .id-type-option:has(input:checked) {
+  border-color: #ffcc00;
+}
+
+.id-review-card {
+  background-color: var(--panel-bg);
+  border-color: var(--border-color);
+}
+
+.id-review-image {
+  background-color: #f8fafc;
+  border-color: var(--border-color);
+}
+
+.app-shell[data-theme='dark'] .id-review-title {
+  color: #f1f5f9;
+}
+
+.app-shell[data-theme='dark'] .id-review-card .text-slate-600,
+.app-shell[data-theme='dark'] .id-review-card .text-slate-500,
+.app-shell[data-theme='dark'] .id-review-card .text-slate-400 {
+  color: #aebdcb;
+}
+
+.app-shell[data-theme='dark'] .id-review-card .text-slate-800 {
+  color: #e5edf5;
+}
+
+.app-shell[data-theme='dark'] .id-review-card .border-b,
+.app-shell[data-theme='dark'] .id-review-card figcaption {
+  border-color: var(--border-color);
+}
+
+.app-shell[data-theme='dark'] .id-review-card button.border-slate-300 {
+  border-color: var(--border-color);
+  color: #e5edf5;
+}
+
+.app-shell[data-theme='dark'] .id-review-card button.border-slate-300:hover {
+  background-color: #26384c;
+}
+
+.guest-feature-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  background-color: var(--panel-bg);
+  border-color: var(--border-color);
+}
+
+.feature-card-image-wrap {
+  position: relative;
+  flex-shrink: 0;
+  height: 9rem;
+  overflow: hidden;
+  background-color: #07111c;
+}
+
+.feature-card-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 240ms ease;
+}
+
+.guest-feature-card:hover .feature-card-image {
+  transform: scale(1.04);
+}
+
+.feature-card-icon {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 9999px;
+  background-color: #fff;
+  color: #0b1f32;
+  box-shadow: 0 2px 8px rgb(3 20 34 / 18%);
+}
+
+.feature-preview-image {
+  width: 100%;
+  height: 100%;
+  min-height: 15rem;
+  max-height: 20rem;
+  object-fit: cover;
+}
+
+.app-shell[data-theme='dark'] .feature-preview {
+  background-color: #0b192c;
+}
+
+@media (max-width: 767px) {
+  .feature-card-image-wrap {
+    height: 7rem;
+  }
+
+  .guest-feature-card {
+    min-height: 0;
+  }
+
+  .feature-preview-image {
+    min-height: 9rem;
+    max-height: 10rem;
+  }
+
+  .feature-preview-copy {
+    padding: 1.25rem 1rem;
+  }
+
+  .feature-preview-copy h2 {
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+}
+
+@media (max-width: 639px) {
+  .guest-feature-card {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: stretch;
+    height: 6.25rem;
+    min-height: 6.25rem;
+    max-height: 6.25rem;
+  }
+
+  .feature-card-image-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 4.5rem;
+    height: auto;
+    min-height: 0;
+  }
+
+  .feature-card-icon {
+    right: 0.4rem;
+    bottom: 0.4rem;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .feature-card-title {
+    grid-column: 2;
+    align-self: end;
+    padding: 0.65rem 0.85rem 0 !important;
+    font-size: 0.8125rem;
+    line-height: 1.1rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+
+  .feature-card-summary {
+    grid-column: 2;
+    align-self: start;
+    margin: 0;
+    padding: 0.15rem 0.85rem 0 !important;
+    margin-bottom: 0.65rem;
+    font-size: 0.75rem;
+    line-height: 1.05rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .feature-preview-image {
+    min-height: 7rem;
+    max-height: 7rem;
+  }
+
+  .feature-preview-copy {
+    padding: 1rem;
+  }
+
+  .feature-preview-copy h2 {
+    font-size: 1.125rem;
+  }
+
+  .feature-preview-sample {
+    margin-top: 0.4rem;
+  }
+
+  .feature-preview-copy button {
+    margin-top: 1rem;
+  }
+}
+
+.app-shell[data-theme='dark'] .guest-feature-page > div:first-child h1 {
+  color: var(--text-primary) !important;
+}
+
+.app-shell[data-theme='dark'] .guest-feature-page > div:first-child p:last-child {
+  color: var(--text-secondary) !important;
+}
+
+.app-shell[data-theme='dark'] .guest-feature-card .feature-card-title {
+  color: var(--text-primary) !important;
+}
+
+.app-shell[data-theme='dark'] .guest-feature-card .feature-card-summary {
+  color: var(--text-secondary) !important;
+}
+
+/* ---------- Login / Register switch (3D) ---------- */
+
+/* Tabs: the navy pill slides to the tab you pick and swings in 3D on the way. */
+.auth-tabs {
+  perspective: 700px;
+}
+
+/* The pill covers one tab: half the track minus the 4px padding on each side. */
+.auth-tab-pill {
+  width: calc(50% - 4px);
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+
+.auth-tab-pill.to-register {
+  animation: auth-pill-to-register 620ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.auth-tab-pill.to-login {
+  animation: auth-pill-to-login 620ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes auth-pill-to-register {
+  0% { transform: translateX(0) rotateY(0deg) scale(1); }
+  50% { transform: translateX(50%) rotateY(-32deg) scale(1.04); }
+  100% { transform: translateX(100%) rotateY(0deg) scale(1); }
+}
+
+@keyframes auth-pill-to-login {
+  0% { transform: translateX(100%) rotateY(0deg) scale(1); }
+  50% { transform: translateX(50%) rotateY(32deg) scale(1.04); }
+  100% { transform: translateX(0) rotateY(0deg) scale(1); }
+}
+
+.auth-tab {
+  transition: color 420ms ease, background-color 160ms ease;
+}
+
+/* Forms: Login and Register are two faces of a cube.
+   Login sits on the left face, Register on the right; picking a tab turns the cube. */
+.app-shell .auth-form-panel {
+  overflow-x: clip;
+}
+
+/* The stage takes the height of the active form. The 24px padding (cancelled by the
+   negative margin) leaves room for the corners that bulge toward you mid-turn. */
+.auth-stage {
+  margin-block: -24px;
+  padding-block: 24px;
+  overflow-y: clip;
+  transition: height 720ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.auth-stage-grid {
+  display: grid;
+  perspective: 1800px;
+}
+
+.auth-pane {
+  grid-area: 1 / 1;
+  align-self: start;
+  min-width: 0;
+  backface-visibility: hidden;
+  transform-origin: 50% 50%;
+  /* --auth-depth is half the stage width, set from App.jsx, so the faces meet at the corner. */
+  transition:
+    transform 720ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 720ms cubic-bezier(0.65, 0, 0.35, 1),
+    visibility 0s linear 720ms;
+  will-change: transform, opacity;
+}
+
+.auth-pane.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: translateZ(calc(var(--auth-depth, 260px) * -1)) rotateY(0deg) translateZ(var(--auth-depth, 260px));
+  transition-delay: 0s;
+}
+
+.auth-pane-login.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateZ(calc(var(--auth-depth, 260px) * -1)) rotateY(-90deg) translateZ(var(--auth-depth, 260px));
+}
+
+.auth-pane-register.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateZ(calc(var(--auth-depth, 260px) * -1)) rotateY(90deg) translateZ(var(--auth-depth, 260px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-tab-pill.to-register,
+  .auth-tab-pill.to-login {
+    animation: none;
+  }
+
+  .auth-tab,
+  .auth-stage,
+  .auth-pane {
+    transition: none;
+  }
+}
+
+/* ---------- Feature cards sliding to the left ---------- */
+
+.feature-marquee {
+  --card-w: 290px;
+  --card-gap: 12px;
+  --slide-duration: 28s;
+  overflow: hidden;
+  padding: 4px 0 10px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+
+.feature-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: feature-slide-left var(--slide-duration) linear infinite;
+}
+
+/* Pause so a card can be read and clicked. */
+.feature-marquee:hover .feature-marquee-track,
+.feature-marquee:focus-within .feature-marquee-track {
+  animation-play-state: paused;
+}
+
+.feature-marquee-card {
+  flex: 0 0 var(--card-w);
+  width: var(--card-w);
+  /* Gap as margin so both halves of the track are exactly the same width. */
+  margin-right: var(--card-gap);
+}
+
+@keyframes feature-slide-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.feature-grid-static {
+  display: none !important;
+}
+
+@media (max-width: 639px) {
+  .feature-marquee {
+    --card-w: 270px;
+    --slide-duration: 22s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature-marquee {
+    display: none;
+  }
+
+  .feature-grid-static {
+    display: grid !important;
+  }
+}
+
+.auth-view,
+.auth-view * {
+  scrollbar-width: none;
+}
+
+.auth-view::-webkit-scrollbar,
+.auth-view *::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-scroll {
+  scrollbar-width: none;
+}
+
+.phone-scroll::-webkit-scrollbar {
+  display: none;
+}
+/* ---------- Login / Register card ---------- */
+
+/* The form sits on a card with a soft grey shadow so it stands out from the panel.
+   The card also clips the 3D turn of the forms so it stays inside the card. */
+.auth-card {
+  padding: 2rem 2.25rem 2.25rem;
+  border: 1px solid #e2e8f0;
+  /* Thin brand-yellow line across the top of the card. */
+  border-top: 4px solid #ffcc00;
+  border-radius: 16px;
+  background-color: var(--panel-bg);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 5%),
+    0 12px 28px -10px rgb(15 23 42 / 16%),
+    0 30px 60px -28px rgb(15 23 42 / 22%);
+  overflow-x: clip;
+}
+
+@media (max-width: 640px) {
+  .auth-card {
+    padding: 1.5rem 1.25rem 1.75rem;
+    border-radius: 12px;
+  }
+}
+
+/* Dark mode: a slightly lighter navy card with a grey edge and a faint grey glow,
+   because a black shadow would vanish on the dark background. */
+.app-shell[data-theme='dark'] .auth-card {
+  border-color: rgb(148 163 184 / 22%);
+  border-top-color: #ffcc00;
+  background-color: #172c44;
+  box-shadow:
+    0 0 0 1px rgb(148 163 184 / 6%),
+    0 18px 48px -14px rgb(0 0 0 / 55%),
+    0 0 46px -6px rgb(148 163 184 / 16%);
+}
+
+/* Dark mode tabs: grey track instead of the bright white one, navy pill with a grey ring. */
+.app-shell[data-theme='dark'] .auth-tabs {
+  border: 1px solid rgb(148 163 184 / 20%);
+  background-color: #22374f;
+}
+
+.app-shell[data-theme='dark'] .auth-tab-pill {
+  background-color: #0b1f32;
+  box-shadow: 0 0 0 1px rgb(148 163 184 / 30%), 0 4px 12px rgb(0 0 0 / 35%);
+}
+
+.app-shell[data-theme='dark'] .auth-tab[aria-selected='false'] {
+  color: #cbd5e1;
+}
+
+.app-shell[data-theme='dark'] .auth-tab[aria-selected='false']:hover {
+  background-color: rgb(255 255 255 / 6%);
+}
+
+/* ---------- Light mode: card on a soft grey surface ---------- */
+
+/* The right side turns light grey so the white card stands out, like paper on a desk. */
+.app-shell[data-theme='light'] .auth-form-panel {
+  background-color: #f3f5f8;
+}
+
+/* Inside the white card, fields are white with a grey border; the border turns navy on focus. */
+.app-shell[data-theme='light'] .auth-card input:not([type='radio']):not([type='checkbox']):not([type='file']),
+.app-shell[data-theme='light'] .auth-card select,
+.app-shell[data-theme='light'] .auth-card .location-trigger {
+  border-color: #cfd8e3;
+  background-color: #ffffff;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.app-shell[data-theme='light'] .auth-card input:not([type='radio']):not([type='checkbox']):not([type='file']):hover,
+.app-shell[data-theme='light'] .auth-card select:hover {
+  border-color: #a9b6c6;
+}
+
+.app-shell[data-theme='light'] .auth-card input:not([type='radio']):not([type='checkbox']):not([type='file']):focus,
+.app-shell[data-theme='light'] .auth-card select:focus {
+  border-color: #0b1f32;
+  box-shadow: 0 0 0 3px rgb(11 31 50 / 12%);
+}
+
+/* ---------- Spacing fixes ---------- */
+
+/* Desktop cards: the same number of summary lines on every card, so all cards line up. */
+@media (min-width: 640px) {
+  .feature-card-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    padding-bottom: 0 !important;
+    margin-bottom: 1.25rem;
+  }
+}
+
+/* The auth page is centred at 80rem; on wide screens the two panel colours carry on
+   to the screen edges instead of stopping at the centred block. */
+.auth-backdrop {
+  background-color: #0b1f32;
+}
+
+@media (min-width: 1024px) {
+  .auth-backdrop {
+    background: linear-gradient(to right, #0b1f32 50%, var(--auth-side-bg, var(--panel-bg)) 50%);
+  }
+}
+
+.app-shell[data-theme='light'] .auth-backdrop {
+  --auth-side-bg: #f3f5f8;
+}
+
+/* ---------- ID scan panel: chips, other-ID dropdown, scan button ---------- */
+
+.id-scan-panel {
+  border-color: #dbe3ec;
+  background-color: #f7f9fc;
+}
+
+.id-optional-badge {
+  background-color: #e8edf3;
+  color: #4c6173;
+}
+
+.id-chip {
+  display: flex;
+  min-height: 2.6rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cfd8e3;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+  padding: 0.5rem;
+  color: #0b1f32;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.id-chip:hover {
+  border-color: #94a3b8;
+}
+
+.id-chip.is-selected {
+  border-color: #0b1f32;
+  background-color: #0b1f32;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgb(11 31 50 / 18%);
+}
+
+.id-chip:has(input:focus-visible) {
+  outline: 2px solid #ffcc00;
+  outline-offset: 2px;
+}
+
+fieldset:disabled .id-chip {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.auth-view .id-other-select {
+  border-color: #cfd8e3;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+  color: #4c6173;
+}
+
+.auth-view .id-other-select.is-selected {
+  border-color: #0b1f32;
+  color: #0b1f32;
+  box-shadow: 0 0 0 1px #0b1f32;
+}
+
+.id-scan-button {
+  /* Navy, so the yellow Next Step stays the one main button on the page. */
+  background-color: #0b1f32;
+  color: #ffffff;
+  transition: background-color 160ms ease, transform 120ms ease;
+}
+
+.id-scan-button:hover:not(:disabled) {
+  background-color: #16304a;
+}
+
+.id-scan-button:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+/* Before an ID is picked the button reads as a calm placeholder, not a broken button. */
+.id-scan-button:disabled {
+  cursor: not-allowed;
+  border: 1px dashed #b6c3d1;
+  background-color: transparent;
+  color: #6b7c8d;
+}
+
+/* Dark mode */
+.app-shell[data-theme='dark'] .id-scan-panel {
+  border-color: rgb(148 163 184 / 22%);
+  background-color: #13263b;
+}
+
+.app-shell[data-theme='dark'] .id-optional-badge {
+  background-color: rgb(148 163 184 / 16%);
+  color: #cbd5e1;
+}
+
+.app-shell[data-theme='dark'] .id-chip {
+  border-color: rgb(148 163 184 / 28%);
+  background-color: #1b3149;
+  color: #e5edf5;
+}
+
+.app-shell[data-theme='dark'] .id-chip:hover {
+  border-color: rgb(148 163 184 / 55%);
+}
+
+.app-shell[data-theme='dark'] .id-chip.is-selected {
+  border-color: #ffcc00;
+  background-color: #0b1f32;
+  color: #ffcc00;
+  box-shadow: 0 0 0 1px #ffcc00;
+}
+
+.app-shell[data-theme='dark'] .auth-view .id-other-select {
+  border-color: rgb(148 163 184 / 28%);
+  background-color: #1b3149;
+  color: #cbd5e1;
+}
+
+.app-shell[data-theme='dark'] .auth-view .id-other-select.is-selected {
+  border-color: #ffcc00;
+  color: #ffcc00;
+  box-shadow: 0 0 0 1px #ffcc00;
+}
+
+.app-shell[data-theme='dark'] .id-scan-button:disabled {
+  border-color: rgb(148 163 184 / 35%);
+  color: #94a3b8;
+}
+
+.app-shell[data-theme='dark'] .id-scan-panel button.text-\[\#0b1f32\] {
+  color: #ffcc00;
+}
+
+/* ---------- Register step 1 ---------- */
+
+.register-group-label {
+  color: #6b7c8d;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.app-shell[data-theme='dark'] .register-group-label {
+  color: #94a3b8;
+}
+
+/* Collapsible "Have an ID?" panel */
+.id-panel-toggle {
+  border-radius: 0.5rem;
+  transition: background-color 160ms ease;
+}
+
+.id-panel-toggle:hover {
+  background-color: rgb(11 31 50 / 4%);
+}
+
+.id-scan-panel.is-open .id-panel-toggle {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.id-panel-icon {
+  background-color: #0b1f32;
+  color: #ffcc00;
+}
+
+.id-panel-body {
+  border-color: #dbe3ec;
+}
+
+.app-shell[data-theme='dark'] .id-panel-toggle:hover {
+  background-color: rgb(255 255 255 / 4%);
+}
+
+.app-shell[data-theme='dark'] .id-panel-icon {
+  background-color: rgb(255 204 0 / 14%);
+}
+
+.app-shell[data-theme='dark'] .id-panel-body {
+  border-color: rgb(148 163 184 / 22%);
+}
+
+/* Dark mode scan button: outlined yellow reads better than navy on the dark panel. */
+.app-shell[data-theme='dark'] .id-scan-button:not(:disabled) {
+  border: 1px solid #ffcc00;
+  background-color: transparent;
+  color: #ffcc00;
+}
+
+.app-shell[data-theme='dark'] .id-scan-button:hover:not(:disabled) {
+  background-color: rgb(255 204 0 / 10%);
+}
+
+/* Step 2 back button */
+.register-back-button {
+  border-color: #cfd8e3;
+  background-color: var(--panel-bg);
+  color: #0b1f32;
+}
+
+.register-back-button:hover {
+  border-color: #94a3b8;
+}
+
+.app-shell[data-theme='dark'] .register-back-button {
+  border-color: rgb(148 163 184 / 30%);
+  background-color: transparent;
+  color: #e5edf5;
+}
+
+.app-shell[data-theme='dark'] .id-scan-panel .text-slate-600,
+.app-shell[data-theme='dark'] .auth-pane-register p.text-slate-500 {
+  color: #aebdcb;
+}
+
+/* ---------- Field errors ---------- */
+
+.field-error-text {
+  color: #be123c;
+}
+
+.app-shell[data-theme='dark'] .field-error-text {
+  color: #fda4af;
+}
+
+/* Red border on any field marked invalid; stronger than the light/dark field rules above. */
+.app-shell .auth-view input[aria-invalid='true'],
+.app-shell .auth-view button.location-trigger[aria-invalid='true'] {
+  border-color: #e11d48 !important;
+}
+
+.app-shell .auth-view input[aria-invalid='true']:focus,
+.app-shell .auth-view button.location-trigger[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px rgb(225 29 72 / 18%) !important;
+}
+
+.app-shell[data-theme='dark'] .auth-view input[aria-invalid='true'],
+.app-shell[data-theme='dark'] .auth-view button.location-trigger[aria-invalid='true'] {
+  border-color: #fb7185 !important;
+}
