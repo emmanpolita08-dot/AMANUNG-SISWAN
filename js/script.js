@@ -12,6 +12,7 @@ const DEFAULT_DATA = {
     birthdate: "November 8, 2003",
     email: "emmanpolita08@gmail.com",
     municipality: "San Fernando",
+    barangay: "Not specified",
     role: "LEARNER",
     age_group: "18-24",
     created_at: "2023-01-15"
@@ -336,6 +337,7 @@ window.amanungSiswanLogin = window.setLoggedInUser = function(userData) {
   if (meLb) {
     meLb.full_name = appState.users.full_name;
     meLb.municipality = appState.users.municipality || "San Fernando";
+    meLb.barangay = appState.users.barangay || "Not specified";
   }
 
   saveAppState();
@@ -353,6 +355,7 @@ function testExternalLogin() {
     name_extension: "",
     email: "juan.ibarra@kapampangan.ph",
     municipality: "Angeles",
+    barangay: "Not specified",
     role: "LEARNER",
     age_group: "18-24"
   });
@@ -405,7 +408,7 @@ function renderSidebarUser() {
       </div>
       <div class="overflow-hidden">
         <h4 class="text-xs font-bold text-white truncate">${u.full_name}</h4>
-        <p class="text-[10px] text-slate-400 truncate">📍 ${u.municipality}</p>
+        <p class="text-[10px] text-slate-400 truncate">📍 ${u.barangay || 'Not specified'}, ${u.municipality}</p>
       </div>
     `;
   }

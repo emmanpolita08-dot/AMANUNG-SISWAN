@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amanung-siswan-v19';
+const CACHE_NAME = 'amanung-siswan-v21';
 const APP_ASSETS = [
   './',
   './index.html',

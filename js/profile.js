@@ -1,5 +1,62 @@
 let profileViewMode = 'overview';
 
+const BARANGAYS_BY_MUNICIPALITY = {
+  'San Fernando': [
+    'Alasas', 'Baliti', 'Bulaon', 'Calulut', 'Del Carmen', 'Dela Paz Norte',
+    'Dela Paz Sur', 'Dolores', 'Juliana', 'Lara', 'Lourdes', 'Maimpis',
+    'Magliman', 'Malpitic', 'Pandaras', 'Panipuan', 'Quebiawan', 'Saguin',
+    'San Agustin', 'San Felipe', 'San Isidro', 'San Jose', 'San Juan',
+    'San Nicolas', 'San Pedro', 'Santa Lucia', 'Santo Nino', 'Santo Rosario',
+    'Sindalan', 'Telabastagan'
+  ],
+  'Angeles': [
+    'Agapito del Rosario', 'Amsic', 'Balibago', 'Claro M. Recto', 'Cuayan',
+    'Cutcut', 'Cutud', 'Lourdes North West', 'Lourdes Sur', 'Lourdes Sur East',
+    'Malabanias', 'Margot', 'Mining', 'Pampang', 'Pandan', 'Pulungbulu',
+    'Pulung Maragul', 'Sapangbato', 'Santa Teresita', 'Santo Rosario',
+    'Santo Domingo', 'Sto. Cristo', 'Tabun', 'Virgen Delos Remedios'
+  ],
+  'Guagua': [
+    'Bancal', 'Bancal Pugad', 'Baritang', 'Batasan', 'Betis', 'Maquiapo',
+    'Natividad', 'Plaza Burgos', 'Poblacion', 'Pulungmasle', 'San Antonio',
+    'San Jose', 'San Juan', 'San Matias', 'San Nicolas 1st', 'San Nicolas 2nd',
+    'San Pedro', 'San Rafael', 'San Roque', 'San Vicente', 'Santa Filomena',
+    'Santa Ines', 'Santa Ursula', 'Santo Cristo', 'Santo Niño'
+  ],
+  'Mabalacat': [
+    'Atlu-Bola', 'Bundagul', 'Camachiles', 'Dapdap', 'Dau', 'Dolores',
+    'Duquit', 'Lakandula', 'Mabiga', 'Mamatitang', 'Mangalit', 'Marcos Village',
+    'Mawaque', 'Paralayunan', 'Poblacion', 'San Francisco', 'San Joaquin',
+    'Santa Ines', 'Santa Maria', 'Sapang Biabas', 'Sapangbato', 'Tabun',
+    'Xevera'
+  ],
+  'Lubao': [
+    'Balantacan', 'Bancal', 'Calangain', 'Concepcion', 'Del Carmen',
+    'Lourdes', 'Prado Siongco', 'Remedios', 'San Agustin', 'San Antonio',
+    'San Francisco', 'San Isidro', 'San Jose Apunan', 'San Jose Gumi',
+    'San Juan', 'San Nicolas 1st', 'San Nicolas 2nd', 'San Pablo 1st',
+    'San Pablo 2nd', 'San Roque Dau', 'Santa Barbara', 'Santa Cruz',
+    'Santa Catalina', 'Santa Lucia', 'Santa Teresa 1st', 'Santa Teresa 2nd',
+    'Santo Cristo', 'Santo Domingo', 'Santo Tomas'
+  ]
+};
+
+function getBarangayOptions(municipality, selectedBarangay) {
+  const barangays = BARANGAYS_BY_MUNICIPALITY[municipality] || [];
+  const extraOptions = [];
+
+  if (selectedBarangay && selectedBarangay !== 'Not specified' && !barangays.includes(selectedBarangay)) {
+    extraOptions.push(selectedBarangay);
+  }
+
+  return [
+    '<option value="Not specified">Not specified</option>',
+    ...[...barangays, ...extraOptions].map(barangay =>
+      `<option value="${barangay}" ${barangay === selectedBarangay ? 'selected' : ''}>${barangay}</option>`
+    )
+  ].join('');
+}
+
 function renderProfileScreen() {
   const u = appState.users;
   const s = appState.user_streaks;
@@ -35,7 +92,7 @@ function renderProfileScreen() {
           <p class="text-xs text-slate-400 mt-0.5">${u.email}</p>
           <div class="flex items-center gap-2 mt-3">
             <span class="px-3 py-1 rounded-full bg-slate-800 text-brand-accent border border-brand-accent/30 text-xs font-bold">${u.role}</span>
-            <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs font-medium">📍 ${u.municipality}</span>
+            <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs font-medium">📍 ${u.barangay || 'Not specified'}, ${u.municipality}</span>
           </div>
         </div>
 
@@ -82,6 +139,10 @@ function renderProfileScreen() {
                 <span class="text-slate-400 block">Municipality</span>
                 <span class="font-bold text-white text-sm">${u.municipality}</span>
               </div>
+              <div class="py-2">
+                <span class="text-slate-400 block">Barangay</span>
+                <span class="font-bold text-white text-sm">${u.barangay || 'Not specified'}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -119,12 +180,19 @@ function renderProfileScreen() {
 
         <div>
           <label class="text-xs text-slate-400 block mb-1">Municipality</label>
-          <select id="edit_municipality" class="w-full bg-brand-dark border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
+          <select id="edit_municipality" onchange="updateBarangayOptions()" class="w-full bg-brand-dark border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
             <option value="San Fernando" ${u.municipality === 'San Fernando' ? 'selected' : ''}>San Fernando</option>
             <option value="Angeles" ${u.municipality === 'Angeles' ? 'selected' : ''}>Angeles</option>
             <option value="Guagua" ${u.municipality === 'Guagua' ? 'selected' : ''}>Guagua</option>
             <option value="Mabalacat" ${u.municipality === 'Mabalacat' ? 'selected' : ''}>Mabalacat</option>
             <option value="Lubao" ${u.municipality === 'Lubao' ? 'selected' : ''}>Lubao</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Barangay</label>
+          <select id="edit_barangay" required class="w-full bg-brand-dark border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
+            ${getBarangayOptions(u.municipality, u.barangay)}
           </select>
         </div>
 
@@ -146,6 +214,14 @@ function setProfileView(mode) {
   renderScreen();
 }
 
+function updateBarangayOptions() {
+  const municipalitySelect = document.getElementById('edit_municipality');
+  const barangaySelect = document.getElementById('edit_barangay');
+  if (!municipalitySelect || !barangaySelect) return;
+
+  barangaySelect.innerHTML = getBarangayOptions(municipalitySelect.value, 'Not specified');
+}
+
 function handleSaveProfile(e) {
   e.preventDefault();
   const fn = document.getElementById('edit_first_name').value;
@@ -154,6 +230,7 @@ function handleSaveProfile(e) {
   const ext = document.getElementById('edit_name_extension').value;
   const bday = document.getElementById('edit_birthdate').value;
   const mun = document.getElementById('edit_municipality').value;
+  const barangay = document.getElementById('edit_barangay').value.trim();
 
   appState.users.first_name = fn;
   appState.users.middle_name = mn;
@@ -162,12 +239,22 @@ function handleSaveProfile(e) {
   appState.users.birthdate = bday;
   appState.users.full_name = `${fn} ${mn ? mn + ' ' : ''}${ln}${ext ? ' ' + ext : ''}`;
   appState.users.municipality = mun;
+  appState.users.barangay = barangay;
 
   const meLb = appState.leaderboards.find(l => l.user_id === appState.users.user_id);
   if (meLb) {
     meLb.full_name = appState.users.full_name;
     meLb.municipality = mun;
+    meLb.barangay = barangay;
   }
+
+  appState.community_validations.forEach(post => {
+    if (post.user_id === appState.users.user_id) {
+      post.user_name = appState.users.full_name;
+      post.user_location = mun;
+      post.barangay = barangay;
+    }
+  });
 
   saveAppState();
   renderSidebarUser();
