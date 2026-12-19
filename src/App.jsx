@@ -5,6 +5,7 @@ import { auth, db, firebaseConfigured } from './firebase';
 import {
   ID_TYPES, getIDType, prepareIDImage, cropCanvas, decodeQRCode, parsePhilSysQR,
   parseIDDate, parsePassportMRZ, MRZ_WHITELIST, cleanScannedNames,
+  DEEPIDV_DOCUMENT_TYPES, mapDeepIdvResult, imageToJpegBase64,
 } from './idScanner';
 import IDCameraScanner from './IDCameraScanner';
 import BlinkIdScanner, { blinkIdLicenseKey } from './BlinkIdScanner';
@@ -24,6 +25,8 @@ const POPULAR_ID_CHIPS = [
 ];
 
 const registrationOtpApiUrl = (import.meta.env.VITE_OTP_API_URL || '').replace(/\/+$/, '');
+// Set VITE_ID_SCANNER=deepidv to read IDs with DeepIDV through the Worker's /scan-id route.
+const deepIdvEnabled = import.meta.env.VITE_ID_SCANNER === 'deepidv' && Boolean(registrationOtpApiUrl);
 
 async function callRegistrationOtpApi(endpoint, payload) {
   if (!registrationOtpApiUrl) {
@@ -132,6 +135,59 @@ function normalizeIDText(value) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+// Letters and digits only, so OCR spacing does not matter: "MALPITICAGYY OF SAN" -> "malpiticagyyofsan".
+function squashIDText(value) {
+  return normalizeIDText(value).replace(/ /g, '');
+}
+
+// True when `needle` appears in `haystack` with at most `maxErrors` wrong, missing or extra letters
+// (OCR often drops a letter, e.g. "SAN ERNANDO").
+function includesApproximately(haystack, needle, maxErrors) {
+  let previous = new Array(needle.length + 1).fill(0).map((_, index) => index);
+  for (const letter of haystack) {
+    const current = [0];
+    for (let index = 1; index <= needle.length; index += 1) {
+      const cost = needle[index - 1] === letter ? 0 : 1;
+      current[index] = Math.min(previous[index - 1] + cost, previous[index] + 1, current[index - 1] + 1);
+    }
+    if (current[needle.length] <= maxErrors) return true;
+    previous = current;
+  }
+  return false;
+}
+
+// The barangay whose name appears in the scanned address; the longest wins ("San Jose Matulid" over "San Jose").
+function findBarangayInText(barangays, text) {
+  const exact = barangays.find((location) => normalizeIDText(location.name) === normalizeIDText(text));
+  if (exact) return exact;
+  const squashed = squashIDText(text);
+  return barangays
+    .map((location) => ({ location, name: squashIDText(location.name) }))
+    .filter(({ name }) => name.length >= 5 && squashed.includes(name))
+    .sort((first, second) => second.name.length - first.name.length)[0]?.location || null;
+}
+
+// PhilSys cards: the QR on the back has the exact name and birthday, the front has the address.
+// Combine the two scans, trusting the QR for names and dates and the printed text for the address.
+function mergeIDSides(first, second) {
+  const fromQR = [first, second].find((side) => side.source === 'qr');
+  const fromText = [first, second].find((side) => side !== fromQR) || second;
+  const nameSide = fromQR || second;
+  const pick = (field, primary, secondary) => primary[field] || secondary[field] || '';
+  return {
+    ...second,
+    firstName: pick('firstName', nameSide, fromText),
+    middleName: pick('middleName', nameSide, fromText),
+    lastName: pick('lastName', nameSide, fromText),
+    nameExtension: pick('nameExtension', nameSide, fromText),
+    birthdate: pick('birthdate', nameSide, fromText),
+    municipality: fromText.municipality || nameSide.municipality || null,
+    barangay: pick('barangay', fromText, nameSide),
+    addressText: pick('addressText', fromText, nameSide),
+    source: fromQR && fromQR !== fromText ? 'qr+text' : second.source,
+  };
+}
+
 function mapFirebaseProfile(authUser, profile = {}) {
   const nameParts = (authUser.displayName || '').split(/\s+/).filter(Boolean);
   return {
@@ -178,6 +234,46 @@ function readIDField(lines, pattern) {
 const ID_LABEL_PREFIX = '(?:[a-z ]+\\/\\s*)?';
 const idLabel = (labels) => new RegExp(`^${ID_LABEL_PREFIX}(?:${labels})\\s*[:#-]?\\s*(.*)$`, 'i');
 
+// Words that mark a label line rather than a value, in English and Filipino.
+const ID_LABEL_WORDS = /\b(last name|surname|family name|apelyido|given names?|first name|pangalan|middle names?|gitnang|name extension|suffix|date of birth|birth\s*date|birthdate|kapanganakan|dob|sex|kasarian|address|tirahan|nationality|blood type)\b/i;
+
+// The longest run of capitalised words in an OCR line, e.g. "| im —- POLITA Le" -> "POLITA".
+// Philippine IDs print names in capitals, so this drops the noise OCR adds around them.
+function capitalisedName(line) {
+  const runs = line.match(/[A-ZÑ][A-ZÑ'.-]*[A-ZÑ.](?:\s+[A-ZÑ][A-ZÑ'.-]*[A-ZÑ.])*/g) || [];
+  return runs.sort((first, second) => second.length - first.length)[0] || '';
+}
+
+// A name under a label such as "Apelyido/Last Name". The label may have OCR noise before it,
+// and the value is either after the label on the same line or on one of the next two lines.
+function readIDNameField(lines, labels) {
+  const labelPattern = new RegExp(`(?:^|[^a-z])(?:${labels})\\b\\s*[:#-]?\\s*(.*)$`, 'i');
+  const index = lines.findIndex((line) => labelPattern.test(line));
+  if (index < 0) return '';
+  const inline = capitalisedName(lines[index].match(labelPattern)?.[1] || '');
+  if (inline.replace(/[^A-ZÑ]/g, '').length >= 2) return inline;
+  for (const line of lines.slice(index + 1, index + 3)) {
+    if (ID_LABEL_WORDS.test(line)) continue;
+    const value = capitalisedName(line);
+    if (value) return value;
+  }
+  return '';
+}
+
+// "..., MALPITIC, CITY OF SAN FERNANDO, PAMPANGA": the barangay is the part just before the city.
+function barangayBeforeCity(lines, city) {
+  if (!city) return '';
+  const index = lines.findIndex((line) => /\b(address|tirahan)\b/i.test(line));
+  if (index < 0) return '';
+  const address = lines.slice(index + 1, index + 4).join(' ');
+  const parts = address.split(',').map((part) => part.trim());
+  const cityWords = normalizeIDText(city.name.replace(/^City of /i, '')).split(' ');
+  const cityIndex = parts.findIndex((part) => cityWords.every((word) => normalizeIDText(part).split(' ').includes(word)) || normalizeIDText(part).includes(normalizeIDText(city.name)));
+  const before = cityIndex > 0 ? parts[cityIndex - 1] : '';
+  // Skip house numbers like "BLK. 35 LT. 11 PHASE 2"; a barangay name has no digits.
+  return /\d/.test(before) ? '' : before.replace(/[^A-Za-zÑñ .'-]/g, '').trim();
+}
+
 // "DELA CRUZ, JUAN SANTOS" under a "Last Name, First Name, Middle Name" label (LTO style).
 function readCombinedNameLine(lines) {
   const index = lines.findIndex((line) => /last\s*name\s*,\s*first\s*name/i.test(line));
@@ -199,9 +295,9 @@ function readCombinedNameLine(lines) {
 function parseIDText(text, municipalityOptions) {
   const lines = text.split(/\r?\n/).map((line) => line.trim().replace(/\s+/g, ' ')).filter(Boolean);
   const combinedName = readCombinedNameLine(lines);
-  const surname = combinedName ? '' : readIDField(lines, idLabel('surname|last name|family name'));
-  const givenNames = combinedName ? '' : readIDField(lines, idLabel('given names?|first name|forename'));
-  const middleName = combinedName ? '' : readIDField(lines, idLabel('middle names?'));
+  const surname = combinedName ? '' : readIDNameField(lines, 'surname|last name|family name');
+  const givenNames = combinedName ? '' : readIDNameField(lines, 'given names?|first name|forename');
+  const middleName = combinedName ? '' : readIDNameField(lines, 'middle names?');
   const suffix = readIDField(lines, idLabel('name extension|suffix'));
   const fullName = combinedName ? '' : readIDField(lines, idLabel('full name|cardholder name|name'));
   const birthdateText = readIDField(lines, idLabel('date of birth|birth date|birthdate|dob'));
@@ -236,14 +332,33 @@ function parseIDText(text, municipalityOptions) {
       if (parsedBirthdate) break;
     }
   }
-  const normalizedText = ` ${normalizeIDText(text)} `;
-  const city = municipalityOptions
+  // Ignore "Place of Birth" (on the back of PhilSys cards): it is not where the person lives.
+  // OCR mangles this label ("Kapanganaken/Phate af"), so also accept "kapanganakan" without "petsa"/"date".
+  const birthPlaceIndex = lines.findIndex((line) => /place of birth|lugar\b/i.test(line) || (/kapangana/i.test(line) && !/petsa|\bdate\b/i.test(line)));
+  const addressLines = birthPlaceIndex < 0 ? lines : [...lines.slice(0, birthPlaceIndex), ...lines.slice(birthPlaceIndex + 3)];
+  const normalizedText = ` ${normalizeIDText(addressLines.join(' '))} `;
+  const cityAliases = municipalityOptions
     .flatMap((location) => {
-      const aliases = [location.name, location.name.replace(/^City of /i, '')];
+      const aliases = [location.name, location.name.replace(/^City of /i, '').replace(/ City$/i, '')];
       return aliases.map((alias) => ({ location, alias: normalizeIDText(alias) }));
     })
-    .filter(({ alias }) => alias && normalizedText.includes(` ${alias} `))
-    .sort((first, second) => second.alias.length - first.alias.length)[0]?.location || null;
+    .filter(({ alias }) => alias)
+    .sort((first, second) => second.alias.length - first.alias.length);
+  // The address printed under "Address"/"Tirahan", used for the city and barangay.
+  const addressIndex = lines.findIndex((line) => /\b(address|tirahan|irahan)\b/i.test(line));
+  const addressText = addressIndex < 0 ? '' : lines.slice(addressIndex + 1, addressIndex + 4).join(' ');
+  // The back of a PhilSys card has no address, only the place of birth: read no city from it.
+  const isCardBack = addressIndex < 0 && /blood type|dugo|marital|sibil|date of issue|pagkakaloob/i.test(text);
+  let city = isCardBack ? null : cityAliases.find(({ alias }) => normalizedText.includes(` ${alias} `))?.location || null;
+  if (!city && !isCardBack) {
+    // OCR misread a letter: allow one error in names of 8+ letters, two in names of 12+.
+    const squashedAddress = squashIDText(addressText || addressLines.join(' '));
+    city = cityAliases.find(({ alias }) => {
+      const name = alias.replace(/ /g, '');
+      const maxErrors = name.length >= 12 ? 2 : name.length >= 8 ? 1 : 0;
+      return maxErrors > 0 && includesApproximately(squashedAddress, name, maxErrors);
+    })?.location || null;
+  }
 
   return {
     firstName: parsedFirstName,
@@ -252,8 +367,85 @@ function parseIDText(text, municipalityOptions) {
     nameExtension: parsedSuffix,
     birthdate: parsedBirthdate,
     municipality: city,
-    barangay: barangayText,
+    barangay: barangayText || barangayBeforeCity(lines, city),
+    addressText,
   };
+}
+
+// A cartoon carabao seen from the side, walking. Decorative only; the walk itself is CSS.
+function WalkingCarabao() {
+  return (
+    <span className="walker" aria-hidden="true">
+      <span className="walker-flip">
+        <svg viewBox="0 0 64 42" width="52" height="34">
+          <g className="walker-legs-back">
+            <rect x="14" y="24" width="5" height="14" rx="2.5" fill="#6b7684" stroke="#2b3440" strokeWidth="1.2" />
+            <rect x="36" y="24" width="5" height="14" rx="2.5" fill="#6b7684" stroke="#2b3440" strokeWidth="1.2" />
+          </g>
+          <g className="walker-body">
+            {/* Tail */}
+            <path className="walker-tail" d="M8 18 C3 20 3 26 5 29" fill="none" stroke="#2b3440" strokeWidth="1.8" strokeLinecap="round" />
+            {/* Body */}
+            <ellipse cx="26" cy="20" rx="18" ry="10" fill="#808b99" stroke="#2b3440" strokeWidth="1.3" />
+            {/* Head */}
+            <ellipse cx="48" cy="16" rx="8.5" ry="7.5" fill="#808b99" stroke="#2b3440" strokeWidth="1.3" />
+            {/* Horn sweeping back */}
+            <path d="M46 10 C40 3 32 4 31 9 C35 7 40 8 44 12 Z" fill="#efe4cc" stroke="#2b3440" strokeWidth="1.1" strokeLinejoin="round" />
+            {/* Ear, eye, cheek, muzzle */}
+            <ellipse cx="42" cy="13" rx="3.5" ry="2" transform="rotate(-25 42 13)" fill="#6b7684" stroke="#2b3440" strokeWidth="1" />
+            <circle cx="49.5" cy="14" r="1.6" fill="#1b222b" />
+            <ellipse cx="47" cy="19" rx="2" ry="1.3" fill="#f4a3a8" opacity="0.8" />
+            <ellipse cx="54" cy="19" rx="4.5" ry="3.8" fill="#b7c0cb" stroke="#2b3440" strokeWidth="1.1" />
+            <circle cx="56" cy="18.5" r="0.9" fill="#2b3440" />
+          </g>
+          <g className="walker-legs-front">
+            <rect x="19" y="24" width="5" height="14" rx="2.5" fill="#808b99" stroke="#2b3440" strokeWidth="1.2" />
+            <rect x="41" y="24" width="5" height="14" rx="2.5" fill="#808b99" stroke="#2b3440" strokeWidth="1.2" />
+          </g>
+        </svg>
+      </span>
+    </span>
+  );
+}
+
+// A cartoon carabao that peeks out beside the "Join the community" button. Decorative only.
+function CarabaoPet() {
+  return (
+    <span className="join-pet" aria-hidden="true">
+      <svg viewBox="0 0 72 64" width="64" height="57">
+        <g className="join-pet-head">
+          {/* Horns */}
+          <path d="M24 20 C12 21 5 14 8 3 C12 11 17 13 25 13" fill="#efe4cc" stroke="#2b3440" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M48 20 C60 21 67 14 64 3 C60 11 55 13 47 13" fill="#efe4cc" stroke="#2b3440" strokeWidth="1.5" strokeLinejoin="round" />
+          {/* Ears */}
+          <ellipse cx="17" cy="25" rx="7" ry="4" transform="rotate(-20 17 25)" fill="#6b7684" stroke="#2b3440" strokeWidth="1.5" />
+          <ellipse cx="55" cy="25" rx="7" ry="4" transform="rotate(20 55 25)" fill="#6b7684" stroke="#2b3440" strokeWidth="1.5" />
+          {/* Head */}
+          <ellipse cx="36" cy="30" rx="16" ry="15" fill="#808b99" stroke="#2b3440" strokeWidth="1.5" />
+          {/* Eyes (they blink) */}
+          <g className="join-pet-eyes">
+            <circle cx="29" cy="26" r="2.6" fill="#1b222b" />
+            <circle cx="43" cy="26" r="2.6" fill="#1b222b" />
+            <circle cx="29.9" cy="25.1" r="0.9" fill="#ffffff" />
+            <circle cx="43.9" cy="25.1" r="0.9" fill="#ffffff" />
+          </g>
+          {/* Cheeks */}
+          <ellipse cx="24" cy="33" rx="3" ry="2" fill="#f4a3a8" opacity="0.8" />
+          <ellipse cx="48" cy="33" rx="3" ry="2" fill="#f4a3a8" opacity="0.8" />
+          {/* Muzzle */}
+          <ellipse cx="36" cy="38" rx="10" ry="7" fill="#b7c0cb" stroke="#2b3440" strokeWidth="1.5" />
+          <ellipse cx="32.5" cy="37" rx="1.4" ry="2" fill="#2b3440" />
+          <ellipse cx="39.5" cy="37" rx="1.4" ry="2" fill="#2b3440" />
+          <path d="M33 41.5 Q36 43.5 39 41.5" fill="none" stroke="#2b3440" strokeWidth="1.3" strokeLinecap="round" />
+        </g>
+        {/* Waving hoof */}
+        <g className="join-pet-hoof">
+          <rect x="8" y="44" width="10" height="16" rx="5" fill="#808b99" stroke="#2b3440" strokeWidth="1.5" />
+          <rect x="8" y="54" width="10" height="6" rx="3" fill="#3a434f" />
+        </g>
+      </svg>
+    </span>
+  );
 }
 
 export default function App() {
@@ -302,16 +494,24 @@ export default function App() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [registrationOtp, setRegistrationOtp] = useState('');
-  const [otpSentTo, setOtpSentTo] = useState('');
+  // Every email a code was sent to, with when it was sent. Switching back to an earlier email
+  // keeps its code usable (the Worker keeps one code per email for 10 minutes).
+  const [otpSentEmails, setOtpSentEmails] = useState({});
   const [otpSending, setOtpSending] = useState(false);
+  const [otpFailedFor, setOtpFailedFor] = useState('');
+  const [otpClock, setOtpClock] = useState(() => Date.now());
+  // Emails whose automatic send failed: they are not retried on their own (the person uses "Try again").
+  const autoOtpEmailsRef = useRef(new Set());
   const [authLoading, setAuthLoading] = useState(false);
 
   // Validation & Feedback
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const hasOtpForCurrentEmail = Boolean(
-    regEmail.trim() && otpSentTo === regEmail.trim().toLowerCase()
+    regEmail.trim() && otpSentEmails[regEmail.trim().toLowerCase()]
   );
+  // The Worker allows one code per email per minute.
+  const otpSentAt = otpSentEmails[regEmail.trim().toLowerCase()] || 0;
 
   // Keep date bounds in local calendar time and clamp leap-day birthdays.
   const formatDateInput = (date) => [
@@ -345,6 +545,9 @@ export default function App() {
   const regPasswordId = useId();
   const regConfirmPasswordId = useId();
   const idFileInputRef = useRef(null);
+  const deepIdvTriedRef = useRef(false);
+  // The first side of a two-sided PhilSys scan, waiting to be combined with the other side.
+  const otherIDSideRef = useRef(null);
 
   // Login/Register 3D switch. Both forms stay mounted; the stage takes the height of the active one.
   const loginPaneRef = useRef(null);
@@ -367,6 +570,20 @@ export default function App() {
     observer.observe(panes.register);
     return () => observer.disconnect();
   }, [currentView]);
+
+  const heroTiltRef = useRef(null);
+  const tiltHero = (event) => {
+    if (event.pointerType !== 'mouse' || !heroTiltRef.current) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width - 0.5;
+    const y = (event.clientY - box.top) / box.height - 0.5;
+    heroTiltRef.current.style.setProperty('--hero-tilt-x', `${(-y * 8).toFixed(2)}deg`);
+    heroTiltRef.current.style.setProperty('--hero-tilt-y', `${(x * 10).toFixed(2)}deg`);
+  };
+  const resetHeroTilt = () => {
+    heroTiltRef.current?.style.setProperty('--hero-tilt-x', '0deg');
+    heroTiltRef.current?.style.setProperty('--hero-tilt-y', '0deg');
+  };
 
   const switchAuthTab = (tab) => {
     if (tab === authTab) return;
@@ -467,8 +684,7 @@ export default function App() {
 
   useEffect(() => {
     if (!pendingScannedBarangay || barangayOptionsCityCode !== selectedCityCode || !barangayOptions.length) return;
-    const scannedName = normalizeIDText(pendingScannedBarangay);
-    const matchingBarangay = barangayOptions.find((location) => normalizeIDText(location.name) === scannedName);
+    const matchingBarangay = findBarangayInText(barangayOptions, pendingScannedBarangay);
     if (matchingBarangay) setBarangay(matchingBarangay.name);
     setPendingScannedBarangay('');
   }, [pendingScannedBarangay, barangayOptionsCityCode, selectedCityCode, barangayOptions]);
@@ -535,6 +751,7 @@ export default function App() {
     setCameraOpen(false);
     setIdScanStatus('scanning');
     idScanActiveRef.current = true;
+    deepIdvTriedRef.current = false;
     setIdScanProgress(0);
     setIdScanMessage('Preparing your image...');
 
@@ -561,6 +778,25 @@ export default function App() {
       const fromQR = qrData ? parsePhilSysQR(qrData) : null;
       if (fromQR) return { ...fromQR, municipality: null, barangay: '', source: 'qr' };
       setIdScanMessage('QR code not readable. Reading the printed text instead...');
+    }
+
+    // DeepIDV is billed per scan, so it is tried once per camera session or upload.
+    if (deepIdvEnabled && !deepIdvTriedRef.current) {
+      deepIdvTriedRef.current = true;
+      try {
+        setIdScanMessage('Reading your ID...');
+        setIdScanProgress(30);
+        const image = await imageToJpegBase64(source);
+        setIdScanProgress(60);
+        const result = await callRegistrationOtpApi('scan-id', { image, documentType: DEEPIDV_DOCUMENT_TYPES[idType.id] || 'auto' });
+        const mapped = mapDeepIdvResult(result);
+        const fromAddress = mapped.address ? parseIDText(mapped.address, municipalityOptions) : {};
+        const barangayInAddress = mapped.address.match(/\b(?:barangay|brgy\.?)\s+([^,]+)/i)?.[1]?.trim() || '';
+        return { ...mapped, municipality: fromAddress.municipality || null, barangay: fromAddress.barangay || barangayInAddress };
+      } catch (error) {
+        console.warn('DeepIDV scan failed; using the built-in scanner.', error);
+        setIdScanMessage(`${error.message} Using the built-in scanner instead...`);
+      }
     }
 
     let imageForOCR = source;
@@ -594,7 +830,10 @@ export default function App() {
     setIdScanProgress(100);
     setIdScanStatus('complete');
     setIdScanMessage('');
-    setScannedIDReview({ ...scanned, imageUrl: URL.createObjectURL(image), fieldCount: countScannedFields(scanned), idTypeName: idType.name });
+    const firstSide = otherIDSideRef.current;
+    otherIDSideRef.current = null;
+    const combined = firstSide && firstSide.idTypeId === idType.id ? mergeIDSides(firstSide, scanned) : scanned;
+    setScannedIDReview({ ...combined, imageUrl: URL.createObjectURL(image), fieldCount: countScannedFields(combined), idTypeName: idType.name, idTypeId: idType.id });
   };
 
   const canvasToBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
@@ -610,7 +849,8 @@ export default function App() {
     try {
       const scanned = await readIDImage(canvas, idType);
       // Only accept a frame where both names read cleanly; otherwise keep the camera going.
-      if (!scanned.firstName || !scanned.lastName) {
+      // A DeepIDV result is always shown, because every retry would be another paid scan.
+      if (scanned.source !== 'deepidv' && (!scanned.firstName || !scanned.lastName)) {
         setIdScanStatus('idle');
         setIdScanMessage('');
         return false;
@@ -689,6 +929,7 @@ export default function App() {
   const focusRegField = (name) => window.setTimeout(() => document.getElementById(regFieldIds[name])?.focus(), 0);
 
   const selectIDType = (typeId) => {
+    otherIDSideRef.current = null;
     setSelectedIDType(typeId);
     setIdScanStatus('idle');
     setIdScanMessage('');
@@ -698,7 +939,9 @@ export default function App() {
   const openIDCamera = () => {
     setIdScanStatus('idle');
     setIdScanMessage('');
-    if (blinkIdLicenseKey) setBlinkIdOpen(true);
+    deepIdvTriedRef.current = false;
+    // DeepIDV reads the photo from the built-in camera, so it takes priority over BlinkID.
+    if (blinkIdLicenseKey && !deepIdvEnabled) setBlinkIdOpen(true);
     else setCameraOpen(true);
   };
 
@@ -757,7 +1000,10 @@ export default function App() {
       setMunicipality(scannedIDReview.municipality.name);
       setSelectedCityCode(scannedIDReview.municipality.code);
     }
-    if (scannedIDReview.barangay) setPendingScannedBarangay(scannedIDReview.barangay);
+    // No barangay label on the ID: look for one of the city's barangays in the address once they load.
+    const barangayHint = scannedIDReview.barangay || scannedIDReview.addressText;
+    if (barangayHint) setPendingScannedBarangay(barangayHint);
+    otherIDSideRef.current = null;
     setIdScanMessage(scannedIDReview.fieldCount ? 'Scanned details added. Review and edit each field before continuing.' : 'No details were detected. Enter them manually or scan a clearer image.');
     setScannedIDReview(null);
   };
@@ -847,6 +1093,19 @@ export default function App() {
     setRegisterStep(2);
   };
 
+  // A complete-looking address: something@domain.tld with a TLD of 2+ letters, so a half-typed
+  // "juan@gmail.c" does not get a code (each send counts against the hourly limit).
+  const isCompleteEmail = (value) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(value);
+
+  // Send the code on its own once the person has finished typing a valid email:
+  // when they leave the field, or after a short pause in typing.
+  const autoSendRegistrationOtp = () => {
+    const email = regEmail.trim().toLowerCase();
+    if (!firebaseConfigured || !registrationOtpApiUrl || otpSending || authLoading) return;
+    if (!isCompleteEmail(email) || otpSentEmails[email] || autoOtpEmailsRef.current.has(email)) return;
+    handleSendRegistrationOtp();
+  };
+
   const handleSendRegistrationOtp = async () => {
     setErrorMsg('');
     setSuccessMsg('');
@@ -865,17 +1124,39 @@ export default function App() {
     }
 
     setOtpSending(true);
+    setOtpFailedFor('');
     try {
       await callRegistrationOtpApi('send-otp', { email });
-      setOtpSentTo(email);
+      const sentAt = Date.now();
+      setOtpSentEmails((sent) => ({ ...sent, [email]: sentAt }));
+      setOtpClock(sentAt);
       setRegistrationOtp('');
       setSuccessMsg(`A six-digit verification code was sent to ${email}.`);
     } catch (error) {
+      setOtpFailedFor(email);
+      autoOtpEmailsRef.current.add(email);
       setErrorMsg(getFirebaseErrorMessage(error));
     } finally {
       setOtpSending(false);
     }
   };
+
+  // Typing pause: send the code 1.5 s after the last keystroke in the email field.
+  useEffect(() => {
+    if (registerStep !== 2) return undefined;
+    const timer = window.setTimeout(autoSendRegistrationOtp, 1500);
+    return () => window.clearTimeout(timer);
+    // Only a change of email or step restarts the pause timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [regEmail, registerStep]);
+
+  // Tick once a second while the resend countdown runs.
+  const otpResendWait = Math.max(0, Math.ceil((otpSentAt + 60000 - otpClock) / 1000));
+  useEffect(() => {
+    if (!otpSentAt || Date.now() - otpSentAt >= 60000) return undefined;
+    const timer = window.setInterval(() => setOtpClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [otpSentAt, otpClock]);
 
   // Handle Register Final Submission
   const handleRegisterSubmit = async (e) => {
@@ -917,7 +1198,7 @@ export default function App() {
       setErrorMsg('Password must be at least 6 characters.');
       return;
     }
-    if (otpSentTo !== email) {
+    if (!otpSentEmails[email]) {
       setErrorMsg('Send a verification code to this email address before registering.');
       return;
     }
@@ -941,7 +1222,7 @@ export default function App() {
         barangay,
       });
       await signInWithCustomToken(auth, result.customToken);
-      setOtpSentTo('');
+      setOtpSentEmails({});
       setRegistrationOtp('');
       setSuccessMsg('Your email is verified and your account is ready. Welcome to Amanung Siswan.');
       setCurrentView('dashboard');
@@ -978,7 +1259,7 @@ export default function App() {
     setRegPassword('');
     setConfirmPassword('');
     setRegistrationOtp('');
-    setOtpSentTo('');
+    setOtpSentEmails({});
     setSuccessMsg('');
   };
 
@@ -1007,15 +1288,22 @@ export default function App() {
             <span className="brand-name hidden text-lg font-extrabold text-[#0b1f32] sm:inline">Amanung Siswan</span>
           </button>
           <nav className="flex items-center gap-1 sm:gap-4" aria-label="Main navigation">
-            <button onClick={() => setCurrentView('features')} className={`rounded-md px-2 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${currentView === 'features' ? 'text-[#0b1f32]' : 'text-slate-600 hover:text-[#0b1f32]'}`}>
-              <span className="sm:hidden">Features</span><span className="hidden sm:inline">Explore features</span>
-            </button>
-            <button onClick={() => { setCurrentView('auth'); setAuthTab('login'); }} className="rounded-md px-2 py-2 text-xs font-semibold text-slate-700 hover:text-[#0b1f32] sm:px-3 sm:text-sm">
-              Log in
-            </button>
-            <button onClick={() => { setCurrentView('auth'); setAuthTab('register'); setRegisterStep(1); }} className="create-account rounded-md bg-[#0b1f32] px-2.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#12273d] sm:px-4 sm:text-sm">
-              <span className="sm:hidden">Join</span><span className="hidden sm:inline">Create account</span>
-            </button>
+{/* The item for the page being shown is highlighted. */}
+            {[
+              { id: 'features', active: currentView === 'features', onClick: () => setCurrentView('features'), short: 'Features', label: 'Explore features' },
+              { id: 'login', active: currentView === 'auth' && authTab === 'login', onClick: () => { setCurrentView('auth'); switchAuthTab('login'); }, short: 'Log in', label: 'Log in' },
+              { id: 'register', active: currentView === 'auth' && authTab === 'register', onClick: () => { setCurrentView('auth'); switchAuthTab('register'); }, short: 'Join', label: 'Create account' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                aria-current={item.active ? 'page' : undefined}
+                className={`nav-link rounded-md px-2.5 py-2.5 text-xs font-semibold transition sm:px-4 sm:text-sm ${item.active ? 'is-active' : ''}`}
+              >
+                <span className="sm:hidden">{item.short}</span><span className="hidden sm:inline">{item.label}</span>
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
@@ -1048,10 +1336,22 @@ export default function App() {
           
           {currentView === 'features' && (
             <section className="guest-feature-page mx-auto max-w-7xl px-6 py-12 lg:px-10 lg:py-16">
-              <div className="max-w-3xl">
-                <p className="mb-3 text-sm font-bold uppercase tracking-[0.16em] text-[#ff5722]">Open to everyone</p>
-                <h1 className="text-4xl font-black leading-tight text-[#0b1f32] [text-wrap:balance] sm:text-5xl">Discover the language. Keep it living.</h1>
-                <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-600">Explore Amanung Siswan before creating an account. Choose a feature to see what the community is building.</p>
+              {/* Hero: each line flips up into place in 3D, then the block tilts gently toward the pointer. */}
+              <div className="hero-3d max-w-4xl" onPointerMove={tiltHero} onPointerLeave={resetHeroTilt}>
+                <div ref={heroTiltRef} className="hero-3d-tilt">
+                  <p className="hero-3d-line mb-4 pt-10 text-sm font-bold uppercase tracking-[0.2em] text-[#ff5722] sm:text-base" style={{ '--hero-delay': '0ms' }}>
+                    {/* A little carabao walks back and forth along the top of this label. */}
+                    <span className="eyebrow-walk">
+                      <WalkingCarabao />
+                      Open to everyone
+                    </span>
+                  </p>
+                  <h1 className="hero-3d-title text-5xl font-black leading-[1.02] text-[#0b1f32] sm:text-6xl lg:text-7xl">
+                    <span className="hero-3d-line" style={{ '--hero-delay': '120ms' }}>Discover the language.</span>
+                    <span className="hero-3d-line" style={{ '--hero-delay': '260ms' }}>Keep it living.</span>
+                  </h1>
+                  <p className="hero-3d-line mt-6 max-w-2xl text-lg leading-8 text-slate-600 sm:text-xl sm:leading-9" style={{ '--hero-delay': '420ms' }}>Explore Amanung Siswan before creating an account. Choose a feature to see what the community is building.</p>
+                </div>
               </div>
               {/* Same cards as before, sliding to the left in a continuous loop.
                   The set is repeated once so the loop has no gap; the copy is hidden from screen readers. */}
@@ -1104,7 +1404,11 @@ export default function App() {
                     <p className="text-sm font-bold uppercase tracking-widest text-[#ffcc00]">Feature preview</p>
                     <h2 className="mt-2 text-2xl font-bold">{feature.title}</h2>
                     <p className="feature-preview-sample mt-3 max-w-xl leading-7 text-slate-200">{feature.sample}</p>
-                    <button onClick={() => { setCurrentView('auth'); setAuthTab('register'); setRegisterStep(1); }} className="mt-6 w-full rounded-md bg-[#ffcc00] px-6 py-3 font-bold text-[#0b1f32] transition hover:bg-[#ffd84d] sm:w-auto sm:self-start">Join the community</button>
+                    {/* On hover or keyboard focus the button lifts in 3D and a little carabao peeks out beside it. */}
+                    <span className="join-pet-wrap mt-6 w-full sm:w-auto sm:self-start">
+                      <CarabaoPet />
+                      <button onClick={() => { setCurrentView('auth'); setAuthTab('register'); setRegisterStep(1); }} className="join-button w-full rounded-md bg-[#ffcc00] px-6 py-3 font-bold text-[#0b1f32] sm:w-auto">Join the community</button>
+                    </span>
                   </div>
                 </div>
               ))}
@@ -1389,14 +1693,20 @@ export default function App() {
                             {scannedIDReview.source === 'blinkid' && (
                               <p className="mt-2 text-xs font-semibold text-emerald-700">Read by the BlinkID scanner.</p>
                             )}
+                            {scannedIDReview.source === 'deepidv' && (
+                              <p className="mt-2 text-xs font-semibold text-emerald-700">Read by the DeepIDV scanner.</p>
+                            )}
                             {scannedIDReview.source === 'qr' && (
                               <p className="mt-2 text-xs font-semibold text-emerald-700">Read from the ID's QR code.</p>
+                            )}
+                            {scannedIDReview.source === 'qr+text' && (
+                              <p className="mt-2 text-xs font-semibold text-emerald-700">Name and birthday from the QR code, address from the front of the card.</p>
                             )}
                             {scannedIDReview.source === 'text' && (
                               <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800">
                                 Read from the printed text, so some details may be wrong.
                                 {getIDType(selectedIDType)?.method === 'qr'
-                                  ? ' The QR code could not be read: scan again with the ID close to the camera.'
+                                  ? ' Scan the back of the card too: its QR code has your exact name and birthday.'
                                   : ' For better results, scan again with the ID filling the frame.'}
                               </p>
                             )}
@@ -1408,7 +1718,6 @@ export default function App() {
                           {scannedIDReview.imageUrl ? (
                             <figure className="id-review-image overflow-hidden rounded-md border">
                               <img src={scannedIDReview.imageUrl} alt="Preview of the ID image you scanned" className="max-h-48 w-full object-contain" />
-                              <figcaption className="border-t px-3 py-2 text-[11px] text-slate-500">Your image stays on this device.</figcaption>
                             </figure>
                           ) : <div />}
                           <dl className="grid content-start grid-cols-2 gap-x-4 gap-y-3">
@@ -1429,10 +1738,43 @@ export default function App() {
                           </dl>
                         </div>
 
+                        {getIDType(selectedIDType)?.method === 'qr' && (scannedIDReview.source === 'text' || (scannedIDReview.source === 'qr' && !scannedIDReview.municipality)) && (
+                          <div className="id-other-side mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-dashed p-3">
+                            <p className="min-w-0 flex-1 text-xs leading-5 text-slate-600">
+                              {scannedIDReview.source === 'text'
+                                ? 'Scan the back next: the QR code fixes any misread letters in your name.'
+                                : 'Scan the front next to fill in your city and barangay.'}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                otherIDSideRef.current = scannedIDReview;
+                                setScannedIDReview(null);
+                                openIDCamera();
+                              }}
+                              className="id-scan-button rounded-md px-3.5 py-2 text-xs font-bold"
+                            >
+                              {scannedIDReview.source === 'text' ? 'Scan the back' : 'Scan the front'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                otherIDSideRef.current = scannedIDReview;
+                                setScannedIDReview(null);
+                                idFileInputRef.current?.click();
+                              }}
+                              className="text-xs font-semibold text-slate-600 underline underline-offset-2"
+                            >
+                              or upload a photo
+                            </button>
+                          </div>
+                        )}
+
                         <div className="mt-5 flex flex-wrap justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => {
+                              otherIDSideRef.current = null;
                               setScannedIDReview(null);
                               openIDCamera();
                             }}
@@ -1607,7 +1949,10 @@ export default function App() {
                             <Mail className="absolute left-3.5 top-3.5 text-slate-400" size={16} />
                             <input 
                               id={regEmailId}
-                              onBlur={() => touchRegField('email')}
+                              onBlur={() => {
+                                touchRegField('email');
+                                autoSendRegistrationOtp();
+                              }}
                               aria-invalid={Boolean(regFieldError('email', 2)) || undefined}
                               aria-describedby={regFieldError('email', 2) ? `${regEmailId}-error` : undefined}
                               type="email" 
@@ -1620,15 +1965,30 @@ export default function App() {
                             />
                           </div>
                           <FieldError id={`${regEmailId}-error`} message={regFieldError('email', 2)} />
-                          <button
-                            type="button"
-                            onClick={handleSendRegistrationOtp}
-                            disabled={otpSending || authLoading}
-                            className="otp-send-button mt-2 inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {otpSending && <RefreshCw size={13} className="animate-spin" />}
-                            {otpSending ? 'Sending code...' : hasOtpForCurrentEmail ? 'Resend Verification Code' : 'Send Verification Code'}
-                          </button>
+                          {/* No send button: the code goes out on its own once a complete email is typed. */}
+                          <div className="otp-status mt-1.5 min-h-[18px] text-[11px]" aria-live="polite">
+                            {otpSending ? (
+                              <p className="inline-flex items-center gap-1.5 text-slate-500">
+                                <RefreshCw size={12} className="animate-spin" aria-hidden="true" /> Sending a code to {regEmail.trim().toLowerCase()}...
+                              </p>
+                            ) : hasOtpForCurrentEmail ? (
+                              <p className="otp-status-sent flex flex-wrap items-center gap-x-2">
+                                <span className="inline-flex items-center gap-1.5"><CheckCircle size={12} aria-hidden="true" /> Code sent. Check your inbox.</span>
+                                <button
+                                  type="button"
+                                  onClick={handleSendRegistrationOtp}
+                                  disabled={authLoading || otpResendWait > 0}
+                                  className="otp-resend-link font-semibold underline underline-offset-2 disabled:cursor-default disabled:no-underline disabled:opacity-70"
+                                >
+                                  {otpResendWait > 0 ? `Resend in ${otpResendWait}s` : 'Resend code'}
+                                </button>
+                              </p>
+                            ) : otpFailedFor && otpFailedFor === regEmail.trim().toLowerCase() ? (
+                              <button type="button" onClick={handleSendRegistrationOtp} disabled={authLoading} className="otp-resend-link font-semibold underline underline-offset-2">
+                                The code was not sent. Try again
+                              </button>
+                            ) : null}
+                          </div>
                           {(!firebaseConfigured || !registrationOtpApiUrl) && <p className="mt-1 text-[11px] text-rose-700">Configure Firebase and the registration Worker to enable email verification.</p>}
                         </div>
 

@@ -48,6 +48,11 @@ export default {
     try {
       const url = new URL(request.url);
       if (request.method !== 'POST') throw new HttpError(405, 'Use POST for this request.');
+      if (url.pathname === '/scan-id') {
+        // ID photos are far bigger than registration data, so this route reads its own body.
+        const scanBody = await readJsonBody(request, idScanMaxBodyBytes);
+        return jsonResponse(await scanIdWithDeepIdv(request, env, scanBody), 200, corsHeaders);
+      }
       if (url.pathname !== '/send-otp' && url.pathname !== '/register') {
         throw new HttpError(404, 'Registration endpoint not found.');
       }
@@ -76,15 +81,15 @@ function jsonResponse(body, status, headers = {}) {
   });
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = 16 * 1024) {
   const contentLength = Number(request.headers.get('Content-Length') || 0);
-  if (contentLength > 16 * 1024) throw new HttpError(413, 'Request is too large.');
+  if (contentLength > maxBytes) throw new HttpError(413, 'Request is too large.');
   if (!request.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {
     throw new HttpError(415, 'Send registration data as JSON.');
   }
 
   const text = await request.text();
-  if (text.length > 16 * 1024) throw new HttpError(413, 'Request is too large.');
+  if (text.length > maxBytes) throw new HttpError(413, 'Request is too large.');
   try {
     return JSON.parse(text);
   } catch {
@@ -540,4 +545,80 @@ function publicRemoteError(error) {
   if (error.code.includes('INVALID_EMAIL')) return 'Enter a valid email address.';
   if (error.service === 'Firestore') return 'The account could not be saved to Firestore. Check the Worker service-account permissions.';
   return 'The registration service could not connect to Firebase. Check its Worker configuration and try again.';
+}
+
+// ---------- ID scanning through DeepIDV ----------
+// The browser sends one ID photo; this Worker forwards it to DeepIDV with the secret API key
+// and returns only the fields the registration form needs. Every scan is billed by DeepIDV,
+// so each IP address may scan at most idScanHourlyLimit times an hour.
+
+const idScanMaxBodyBytes = 6 * 1024 * 1024;
+const idScanHourlyLimit = 10;
+const deepIdvScanUrl = 'https://api.deepidv.com/v1/document/scan';
+const deepIdvDocumentTypes = new Set(['passport', 'drivers_license', 'national_id', 'auto']);
+
+async function scanIdWithDeepIdv(request, env, body) {
+  if (!env.DEEPIDV_API_KEY || !env.OTP_DB || !env.OTP_HASH_SECRET) {
+    throw new HttpError(503, 'ID scanning is not set up on the server yet.');
+  }
+
+  const image = typeof body.image === 'string' ? body.image.replace(/^data:image\/[a-z+]+;base64,/i, '') : '';
+  if (!image || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(image)) throw new HttpError(400, 'Send the ID photo as a base64 image.');
+  const documentType = deepIdvDocumentTypes.has(body.documentType) ? body.documentType : 'auto';
+
+  await limitIdScans(request, env);
+
+  const response = await fetch(deepIdvScanUrl, {
+    method: 'POST',
+    headers: { 'x-api-key': env.DEEPIDV_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image, documentType }),
+  });
+  let result = {};
+  try {
+    result = await response.json();
+  } catch {
+    result = {};
+  }
+
+  if (!response.ok) {
+    console.error(`DeepIDV scan failed with status ${response.status}.`);
+    if (response.status === 402) throw new HttpError(503, 'ID scanning credits have run out. Enter your details manually.');
+    if (response.status === 429) throw new HttpError(429, 'The ID scanner is busy. Wait a moment and try again.');
+    if (response.status === 400) throw new HttpError(422, 'The ID could not be read. Try a clearer, well-lit photo.');
+    throw new HttpError(502, 'The ID scanning service is not available right now.');
+  }
+
+  const text = (value) => (typeof value === 'string' ? value.trim().slice(0, 200) : '');
+  return {
+    documentType: text(result.documentType),
+    fullName: text(result.fullName),
+    firstName: text(result.firstName),
+    lastName: text(result.lastName),
+    dateOfBirth: text(result.dateOfBirth),
+    address: text(result.address),
+    confidence: typeof result.confidence === 'number' ? result.confidence : null,
+  };
+}
+
+async function limitIdScans(request, env) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const ipHash = await hmacHex(env.OTP_HASH_SECRET, `scan-ip:${ip}`);
+  const now = Date.now();
+  const row = await env.OTP_DB.prepare(`
+    INSERT INTO id_scan_ip_limits (ip_hash, window_start, scan_count)
+    VALUES (?1, ?2, 1)
+    ON CONFLICT(ip_hash) DO UPDATE SET
+      window_start = CASE
+        WHEN ?2 - id_scan_ip_limits.window_start >= 3600000 THEN ?2
+        ELSE id_scan_ip_limits.window_start
+      END,
+      scan_count = CASE
+        WHEN ?2 - id_scan_ip_limits.window_start >= 3600000 THEN 1
+        ELSE id_scan_ip_limits.scan_count + 1
+      END
+    RETURNING scan_count
+  `).bind(ipHash, now).first();
+  if (row && row.scan_count > idScanHourlyLimit) {
+    throw new HttpError(429, 'Too many ID scans from this network. Try again in an hour or enter your details manually.');
+  }
 }

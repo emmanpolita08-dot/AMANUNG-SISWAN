@@ -73,14 +73,21 @@ body {
   border-color: var(--border-color);
 }
 
-.otp-send-button {
-  background-color: var(--panel-bg);
-  border-color: var(--border-color);
-  color: var(--text-primary);
+/* Status line under the registration email: the code is sent automatically. */
+.otp-status-sent {
+  color: #047857;
 }
 
-.otp-send-button:hover:not(:disabled) {
-  background-color: var(--field-bg);
+.otp-resend-link {
+  color: #475569;
+}
+
+.app-shell[data-theme='dark'] .otp-status-sent {
+  color: #6ee7b7;
+}
+
+.app-shell[data-theme='dark'] .otp-resend-link {
+  color: #cbd5e1;
 }
 
 .app-shell main {
@@ -97,8 +104,38 @@ body {
 }
 
 .app-shell[data-theme='dark'] .brand-name,
-.app-shell[data-theme='dark'] header nav button:not(.create-account) {
+.app-shell[data-theme='dark'] header nav button:not(.nav-link) {
   color: var(--text-primary);
+}
+
+/* Header links: the one for the current page is filled navy, the rest are plain text. */
+.nav-link {
+  color: #475569;
+}
+
+.nav-link:hover {
+  color: #0b1f32;
+  background-color: #f1f5f9;
+}
+
+.nav-link.is-active {
+  color: #ffffff;
+  font-weight: 700;
+  background-color: #0b1f32;
+}
+
+.app-shell[data-theme='dark'] .nav-link {
+  color: #cbd5e1;
+}
+
+.app-shell[data-theme='dark'] .nav-link:hover {
+  color: #ffffff;
+  background-color: #1c3149;
+}
+
+.app-shell[data-theme='dark'] .nav-link.is-active {
+  color: #ffffff;
+  background-color: #0b1f32;
 }
 
 .app-shell[data-theme='dark'] .theme-toggle {
@@ -951,4 +988,292 @@ fieldset:disabled .id-chip {
 .app-shell[data-theme='dark'] .auth-view input[aria-invalid='true'],
 .app-shell[data-theme='dark'] .auth-view button.location-trigger[aria-invalid='true'] {
   border-color: #fb7185 !important;
+}
+
+/* "Scan the other side" prompt on the ID review card (PhilSys front + back). */
+.id-other-side {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.app-shell[data-theme='dark'] .id-other-side {
+  border-color: #33506d;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.app-shell[data-theme='dark'] .id-other-side p {
+  color: #cbd5e1;
+}
+
+/* ---------- Features page hero: 3D flip-in and pointer tilt ---------- */
+.hero-3d {
+  perspective: 1100px;
+}
+
+.hero-3d-tilt {
+  transform: rotateX(var(--hero-tilt-x, 0deg)) rotateY(var(--hero-tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Each line starts folded back along its bottom edge and swings up to face the reader. */
+.hero-3d-line {
+  display: block;
+  transform-origin: 50% 100%;
+  animation: hero-flip-in 950ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation-delay: var(--hero-delay, 0ms);
+}
+
+@keyframes hero-flip-in {
+  0% {
+    opacity: 0;
+    transform: translateY(0.45em) rotateX(-88deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateX(0deg);
+  }
+}
+
+/* A shallow extrusion under the letters for depth. */
+.hero-3d-title {
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 1px 0 #d5dde8,
+    0 2px 0 #c7d1de,
+    0 3px 0 #b9c5d4,
+    0 10px 18px rgba(11, 31, 50, 0.16);
+}
+
+.app-shell[data-theme='dark'] .hero-3d-title {
+  text-shadow:
+    0 1px 0 #1c3149,
+    0 2px 0 #172a40,
+    0 3px 0 #122337,
+    0 12px 22px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-3d-line {
+    animation: none;
+  }
+
+  .hero-3d-tilt {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ---------- "Join the community": 3D lift and a peeking carabao ---------- */
+.join-pet-wrap {
+  position: relative;
+  display: inline-block;
+  perspective: 600px;
+}
+
+/* A chunky key: the darker edge underneath gives the button depth. */
+.join-button {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 4px 0 #c99a00, 0 8px 16px rgba(0, 0, 0, 0.25);
+  transform: translateY(0) rotateX(0deg);
+  transform-origin: 50% 100%;
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 260ms ease, background-color 200ms ease;
+}
+
+.join-pet-wrap:hover .join-button,
+.join-button:focus-visible {
+  background-color: #ffd84d;
+  transform: translateY(-3px) rotateX(12deg);
+  box-shadow: 0 7px 0 #c99a00, 0 16px 24px rgba(0, 0, 0, 0.35);
+}
+
+.join-button:active {
+  transform: translateY(2px) rotateX(0deg);
+  box-shadow: 0 1px 0 #c99a00, 0 4px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* The carabao waits behind the right edge of the button, turned away and small. */
+.join-pet {
+  position: absolute;
+  z-index: 0;
+  right: 6px;
+  bottom: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 0% 100%;
+  transform: translateX(-30%) rotateY(-80deg) scale(0.6);
+  transition: transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease;
+}
+
+.join-pet svg {
+  display: block;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35));
+}
+
+/* Hover: it swings out beside the button, then waves and blinks. */
+.join-pet-wrap:hover .join-pet,
+.join-pet-wrap:focus-within .join-pet {
+  opacity: 1;
+  transform: translateX(100%) rotateY(0deg) rotate(6deg) scale(1);
+}
+
+.join-pet-hoof {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.join-pet-wrap:hover .join-pet-hoof,
+.join-pet-wrap:focus-within .join-pet-hoof {
+  animation: join-pet-wave 900ms ease-in-out 380ms 2;
+}
+
+.join-pet-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.join-pet-wrap:hover .join-pet-eyes,
+.join-pet-wrap:focus-within .join-pet-eyes {
+  animation: join-pet-blink 2600ms ease-in-out 900ms infinite;
+}
+
+@keyframes join-pet-wave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-28deg); }
+  75% { transform: rotate(18deg); }
+}
+
+@keyframes join-pet-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+/* Phones: the button is full width, so the carabao pops up over its top-right corner instead. */
+@media (max-width: 639px) {
+  .join-pet {
+    right: 12px;
+    bottom: 100%;
+    transform-origin: 50% 100%;
+    transform: translateY(70%) rotateX(-80deg) scale(0.6);
+  }
+
+  .join-pet-wrap:hover .join-pet,
+  .join-pet-wrap:focus-within .join-pet {
+    transform: translateY(30px) rotateX(0deg) scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .join-button,
+  .join-pet {
+    transition: opacity 150ms ease;
+  }
+
+  .join-pet-wrap:hover .join-button,
+  .join-button:focus-visible {
+    transform: none;
+  }
+
+  .join-pet-wrap:hover .join-pet,
+  .join-pet-wrap:focus-within .join-pet {
+    transform: translateX(100%);
+  }
+
+  .join-pet-wrap:hover .join-pet-hoof,
+  .join-pet-wrap:hover .join-pet-eyes {
+    animation: none;
+  }
+}
+
+/* ---------- Walking carabao above "Open to everyone" ---------- */
+.eyebrow-walk {
+  position: relative;
+  display: inline-block;
+  min-width: 15rem;
+}
+
+/* Walks from the left end of the label to the right end and back, 9 s each way. */
+.walker {
+  position: absolute;
+  bottom: calc(100% - 5px);
+  left: 0;
+  animation: walker-path 18s linear infinite;
+}
+
+.walker-flip {
+  display: block;
+  animation: walker-turn 18s step-end infinite;
+}
+
+.walker svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(11, 31, 50, 0.25));
+}
+
+.walker-body {
+  animation: walker-bob 520ms ease-in-out infinite;
+}
+
+.walker-legs-front rect,
+.walker-legs-back rect {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+}
+
+.walker-legs-front rect:first-child,
+.walker-legs-back rect:last-child {
+  animation: walker-step 520ms ease-in-out infinite;
+}
+
+.walker-legs-front rect:last-child,
+.walker-legs-back rect:first-child {
+  animation: walker-step 520ms ease-in-out -260ms infinite;
+}
+
+.walker-tail {
+  transform-box: fill-box;
+  transform-origin: 100% 0%;
+  animation: walker-tail 1040ms ease-in-out infinite;
+}
+
+@keyframes walker-path {
+  0%, 100% { left: 0; }
+  50% { left: calc(100% - 52px); }
+}
+
+/* Faces right on the way there, left on the way back. */
+@keyframes walker-turn {
+  0% { transform: scaleX(1); }
+  50% { transform: scaleX(-1); }
+}
+
+@keyframes walker-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+@keyframes walker-step {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(-18deg); }
+}
+
+@keyframes walker-tail {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(14deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walker,
+  .walker-flip,
+  .walker-body,
+  .walker-legs-front rect,
+  .walker-legs-back rect,
+  .walker-tail {
+    animation: none;
+  }
 }

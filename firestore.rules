@@ -1,9 +1,178 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '')
+        .lower().replace('[ _-]', '');
+    }
+
+    // The superadmin role is only ever set by hand in the Firebase console.
+    function isSuperadmin() {
+      return signedIn() && myRole() == 'superadmin';
+    }
+
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
     match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if false;
+      allow read: if (signedIn() && request.auth.uid == userId) || isSuperadmin();
+      // The superadmin may change roles, but never turn anyone into a superadmin
+      // and never edit another superadmin's account.
+      allow update: if isSuperadmin()
+        && onlyChanges(['role', 'role_changed_at', 'role_changed_by', 'expert_verified_at', 'expert_verified_by'])
+        && request.resource.data.role in ['Contributor', 'Expert']
+        && resource.data.get('role', '').lower().replace('[ _-]', '') != 'superadmin';
+      allow create, delete: if false;
+    }
+
+    match /expert_applications/{userId} {
+      allow read: if (signedIn() && request.auth.uid == userId) || isSuperadmin();
+      // A learner can send an application, or resend one after a rejection.
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.status == 'pending'
+        && (resource == null || resource.data.status != 'approved');
+      allow update: if isSuperadmin()
+        && onlyChanges(['status', 'review_note', 'reviewed_by', 'reviewed_at'])
+        && request.resource.data.status in ['approved', 'rejected'];
+    }
+
+    match /announcements/{id} {
+      allow read: if (signedIn() && resource.data.status == 'published') || isSuperadmin();
+      allow create, update, delete: if isSuperadmin();
+    }
+
+    // ---------- Community forum ----------
+    // Counters on a post may only move by one, and only in the same write as
+    // the vote, report or reply document that justifies it.
+    function counterStep(field) {
+      return request.resource.data.get(field, 0) - resource.data.get(field, 0);
+    }
+    function voteRef(postId) {
+      return /databases/$(database)/documents/forum_votes/$(postId + '_' + request.auth.uid);
+    }
+    function reportRef(postId) {
+      return /databases/$(database)/documents/forum_reports/$(postId + '_' + request.auth.uid);
+    }
+
+    match /forum_posts/{postId} {
+      allow read: if (signedIn() && resource.data.status == 'visible')
+        || (signedIn() && resource.data.author_uid == request.auth.uid)
+        || isSuperadmin();
+      allow create: if signedIn()
+        && request.resource.data.author_uid == request.auth.uid
+        && request.resource.data.status == 'visible'
+        && request.resource.data.upvotes == 0 && request.resource.data.downvotes == 0
+        && request.resource.data.reports == 0 && request.resource.data.reply_count == 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.body.size() <= 2000;
+      // The author or the superadmin can delete; only the superadmin can moderate.
+      allow delete: if (signedIn() && resource.data.author_uid == request.auth.uid) || isSuperadmin();
+      allow update: if isSuperadmin()
+        // A vote: up/down counters change by at most one, next to a vote document.
+        || (signedIn() && resource.data.status == 'visible'
+            && onlyChanges(['upvotes', 'downvotes'])
+            && counterStep('upvotes') >= -1 && counterStep('upvotes') <= 1
+            && counterStep('downvotes') >= -1 && counterStep('downvotes') <= 1
+            && (exists(voteRef(postId)) || existsAfter(voteRef(postId))))
+        // A report: one per person.
+        || (signedIn() && onlyChanges(['reports']) && counterStep('reports') == 1
+            && !exists(reportRef(postId)) && existsAfter(reportRef(postId)))
+        // A reply.
+        || (signedIn() && resource.data.status == 'visible'
+            && onlyChanges(['reply_count']) && counterStep('reply_count') == 1);
+
+      match /replies/{replyId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.author_uid == request.auth.uid
+          && request.resource.data.body.size() <= 1000;
+        allow delete: if (signedIn() && resource.data.author_uid == request.auth.uid) || isSuperadmin();
+      }
+    }
+
+    // One vote per person per post, id "<postId>_<uid>". No voting on your own post.
+    match /forum_votes/{voteId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update: if signedIn()
+        && voteId == request.resource.data.post_id + '_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.value in [1, -1]
+        && get(/databases/$(database)/documents/forum_posts/$(request.resource.data.post_id)).data.author_uid != request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /forum_reports/{reportId} {
+      allow read: if (signedIn() && resource.data.uid == request.auth.uid) || isSuperadmin();
+      allow create: if signedIn()
+        && reportId == request.resource.data.post_id + '_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- Voice rooms ----------
+    match /voice_rooms/{roomId} {
+      function room() {
+        return get(/databases/$(database)/documents/voice_rooms/$(roomId)).data;
+      }
+      function isHost() {
+        return signedIn() && room().host_uid == request.auth.uid;
+      }
+
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.host_uid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.title.size() <= 70;
+      allow update: if (signedIn() && resource.data.host_uid == request.auth.uid
+          && request.resource.data.host_uid == resource.data.host_uid)
+        || isSuperadmin();
+      allow delete: if isSuperadmin();
+
+      // Anyone signed in can be in an open room unless the host removed them.
+      match /participants/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.uid == uid
+          && room().status == 'open'
+          && !(uid in room().get('banned', []));
+        allow update: if isHost() || isSuperadmin();
+        allow delete: if (signedIn() && request.auth.uid == uid) || isHost() || isSuperadmin();
+      }
+
+      // Connection set-up messages between two people in the room.
+      match /signals/{signalId} {
+        allow create: if signedIn() && request.resource.data.from == request.auth.uid
+          && exists(/databases/$(database)/documents/voice_rooms/$(roomId)/participants/$(request.auth.uid));
+        allow read, delete: if signedIn() && resource.data.to == request.auth.uid;
+      }
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text.size() <= 300
+          && exists(/databases/$(database)/documents/voice_rooms/$(roomId)/participants/$(request.auth.uid));
+        allow delete: if isHost() || isSuperadmin();
+      }
+    }
+
+    // One document per user per day: "<uid>_<YYYY-MM-DD>".
+    match /activity_daily/{id} {
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.date;
+      allow read: if isSuperadmin();
+    }
+
+    match /sus_responses/{userId} {
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.answers.size() == 10;
+      allow read: if (signedIn() && request.auth.uid == userId) || isSuperadmin();
     }
 
     match /registration_otps/{emailHash} {

@@ -69,29 +69,33 @@ export async function decodeQRCode(file) {
 
   const { default: jsQR } = await import('jsqr');
   const bitmap = await createImageBitmap(file);
-  // Try a mid size first (fast), then larger ones for small QR codes in big photos
-  // (e.g. a card held at arm's length).
-  for (const maxDimension of [1000, 1800, 3000]) {
-    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
-    const code = jsQR(data, width, height, { inversionAttempts: 'attemptBoth' });
-    if (code?.data) {
-      bitmap.close();
-      return code.data;
+  try {
+    // Dense QR codes (the PhilSys card's holds a signature) in phone photos are often soft or
+    // low-contrast, so try a few sizes, each as-is and with boosted contrast. Most photos read
+    // on the first or second try.
+    for (const maxDimension of [1000, 1600, 800, 2000, 1300]) {
+      for (const filter of ['grayscale(1) contrast(3)', 'none', 'grayscale(1) contrast(1.6)']) {
+        const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.filter = filter;
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(data, width, height, { inversionAttempts: 'dontInvert' });
+        if (code?.data) return code.data;
+      }
     }
-    if (scale === 1) break;
+    return '';
+  } finally {
+    bitmap.close();
   }
-  bitmap.close();
-  return '';
 }
 
 // Single quick attempt on a canvas, used for live camera frames.
 let jsQRModulePromise = null;
+let qrFrameCount = 0;
 export async function decodeQRFromCanvas(canvas) {
   if ('BarcodeDetector' in window) {
     try {
@@ -103,7 +107,18 @@ export async function decodeQRFromCanvas(canvas) {
   }
   jsQRModulePromise ||= import('jsqr');
   const { default: jsQR } = await jsQRModulePromise;
-  const { data, width, height } = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+  // Every other frame, read a high-contrast copy: dense QR codes on soft frames often only read that way.
+  qrFrameCount += 1;
+  let source = canvas;
+  if (qrFrameCount % 2 === 0) {
+    source = document.createElement('canvas');
+    source.width = canvas.width;
+    source.height = canvas.height;
+    const context = source.getContext('2d', { willReadFrequently: true });
+    context.filter = 'grayscale(1) contrast(3)';
+    context.drawImage(canvas, 0, 0);
+  }
+  const { data, width, height } = source.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, source.width, source.height);
   return jsQR(data, width, height, { inversionAttempts: 'dontInvert' })?.data || '';
 }
 
@@ -254,4 +269,67 @@ export function parsePassportMRZ(text) {
     }
   }
   return result.lastName || result.firstName || result.birthdate ? result : null;
+}
+
+// ---------- DeepIDV (server scan through our Worker) ----------
+
+// DeepIDV only knows a few document types; everything else is detected automatically.
+export const DEEPIDV_DOCUMENT_TYPES = {
+  philsys: 'national_id',
+  ephilid: 'national_id',
+  drivers: 'drivers_license',
+  passport: 'passport',
+};
+
+const NAME_SUFFIX = /^(JR|SR|II|III|IV|V)\.?$/i;
+
+function toTitleCase(value) {
+  return String(value || '').toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (match, start, letter) => start + letter.toUpperCase());
+}
+
+// Turn the Worker's DeepIDV result into the scanner's usual shape.
+// DeepIDV gives first and last name plus the full printed name, so the middle name and
+// suffix are whatever is left of the full name after removing the first and last names.
+export function mapDeepIdvResult(result) {
+  const words = (value) => String(value || '').replace(/,/g, ' ').split(/\s+/).filter(Boolean);
+  const firstWords = words(result.firstName);
+  const lastWords = words(result.lastName);
+  let rest = words(result.fullName);
+  for (const word of [...firstWords, ...lastWords]) {
+    const index = rest.findIndex((candidate) => candidate.toUpperCase() === word.toUpperCase());
+    if (index >= 0) rest.splice(index, 1);
+  }
+  // Only trust the leftover words when the full name really contained the first and last names.
+  if (rest.length > 3) rest = [];
+  let firstName = firstWords.filter((word) => !NAME_SUFFIX.test(word)).join(' ');
+  const suffix = [...firstWords, ...rest].find((word) => NAME_SUFFIX.test(word)) || '';
+  const middleName = rest.filter((word) => !NAME_SUFFIX.test(word)).join(' ');
+  if (!firstName && firstWords.length) firstName = firstWords.join(' ');
+
+  const birthdate = /^\d{4}-\d{2}-\d{2}$/.test(result.dateOfBirth || '') ? result.dateOfBirth : parseIDDate(result.dateOfBirth);
+  const normalizedSuffix = suffix ? (/^(JR|SR)\.?$/i.test(suffix) ? `${toTitleCase(suffix.replace('.', ''))}.` : suffix.toUpperCase()) : '';
+
+  return cleanScannedNames({
+    firstName: toTitleCase(firstName),
+    middleName: toTitleCase(middleName),
+    lastName: toTitleCase(lastWords.join(' ')),
+    nameExtension: normalizedSuffix,
+    birthdate: birthdate || '',
+    address: result.address || '',
+    confidence: typeof result.confidence === 'number' ? result.confidence : null,
+    source: 'deepidv',
+  });
+}
+
+// Colour JPEG, at most maxDimension px on the long side, as base64 without the data: prefix.
+// Keeps uploads small (usually 200–600 KB) so the scan is quick.
+export async function imageToJpegBase64(source, maxDimension = 1600) {
+  const bitmap = source instanceof HTMLCanvasElement ? source : await createImageBitmap(source);
+  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  if (typeof bitmap.close === 'function') bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
